@@ -34,15 +34,24 @@ function optionText(o: SC.ScDiscardOption): string {
   if (o.note === '缺门') return '缺门，先打掉';
   if (o.shanten === 0 && o.waits.length) {
     const live = o.waits.reduce((a, w) => a + w.left, 0);
-    const fan = Math.max(...o.waits.map((w) => w.fan));
-    return `听 ${o.waits.map((w) => mj.kindName(w.kind)).join(' ')} · 剩 ${live} 张 · ${fan} 番`;
+    return `听 ${o.waits.map((w) => mj.kindName(w.kind)).join(' ')} · 剩 ${live} 张`;
   }
-  return `${sc.shantenName(o.shanten)} · 进 ${o.ukeireKinds} 种 ${o.ukeire} 张`;
+  return `${o.note ? `${o.note} ` : ''}${sc.shantenName(o.shanten)} · 进 ${o.ukeire} 张`;
+}
+
+/** 第二行：胡牌率、胡了平均多少分（精算后加上模拟平均分） */
+function optionSub(o: SC.ScDiscardOption): string {
+  if (o.note === '缺门') return `放炮风险约 ${o.risk.toFixed(1)} 分`;
+  const parts = [`胡牌率 ${Math.round(o.pWin * 100)}%`, `胡了约 ${o.value.toFixed(1)} 分`];
+  if (o.fold) parts.unshift('先保守');
+  if (o.mc) parts.push(`精算 ${o.mc.mean >= 0 ? '+' : ''}${o.mc.mean.toFixed(1)} 分`);
+  return parts.join(' · ');
 }
 
 export function MahjongCoach({
   view,
   coach,
+  mcBusy,
   judge,
   selected,
   onPick,
@@ -50,6 +59,8 @@ export function MahjongCoach({
 }: {
   view: SC.ScView;
   coach: SC.ScCoach;
+  /** 后台精算还在算 */
+  mcBusy?: boolean;
   judge: SC.ScCoachJudge | null;
   selected: readonly number[];
   onPick: (tile: number) => void;
@@ -141,6 +152,17 @@ export function MahjongCoach({
         ) : (
           coach.status && <span className="coach__src">{coach.status}</span>
         )}
+        {coach.mode === 'mc' ? (
+          <span className="sc-coach__mc" title="已在后台模拟几百局，按模拟的平均得分修正了排序">
+            精算
+          </span>
+        ) : (
+          mcBusy && (
+            <span className="sc-coach__mc is-busy" title="正在后台模拟，算完会修正建议">
+              精算中
+            </span>
+          )
+        )}
         <button
           type="button"
           className="coach__x sc-coach__fold"
@@ -198,7 +220,10 @@ export function MahjongCoach({
                         title="点一下选中这张牌"
                       >
                         <MahjongTile tile={kindTile(o.kind)} w="20px" />
-                        <span>{optionText(o)}</span>
+                        <span>
+                          {optionText(o)}
+                          <small>{optionSub(o)}</small>
+                        </span>
                         {coach.showDanger && o.note !== '缺门' && (
                           <em className={`sc-coach__danger is-${o.danger}`}>
                             {sc.DANGER_NAME[o.danger]}

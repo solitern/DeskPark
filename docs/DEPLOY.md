@@ -109,18 +109,18 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.https.yml up -d
 
 ## 六、配置项
 
-| 变量              | 默认值                             | 说明                                                            |
-| ----------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `HTTP_PORT`       | `8787`                             | 对外端口                                                        |
-| `HTTP_BIND`       | `0.0.0.0`                          | 监听地址；配合 HTTPS 时设为 `127.0.0.1`                         |
-| `TURN_TIMEOUT_MS` | `30000`                            | 联机时每一步的时限，超时由电脑代打                              |
-| `AI_PROXY`        | 开启                               | 设为 `off` 关闭 AI 接口转发（见下方「AI 人机」）                |
-| `TRUST_PROXY`     | 空                                 | 部署在反向代理之后时设为 `1`，按 X-Forwarded-For 识别真实 IP    |
-| `MAX_CONN_PER_IP` | `20`                               | 每个 IP 同时的联机连接数上限                                    |
-| `DESKPARK_IMAGE`  | `ghcr.io/solitern/deskpark:latest` | 使用的镜像与版本                                                |
-| `NPM_REGISTRY`    | 空                                 | 本地构建时使用的 npm 源                                         |
-| `VITE_SERVER_URL` | 空                                 | 网页与服务器分开部署时，网页连接的 WebSocket 地址（构建时生效） |
-| `DOMAIN`          | 空                                 | 启用 HTTPS 时的域名                                             |
+| 变量              | 默认值                             | 说明                                                               |
+| ----------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| `HTTP_PORT`       | `8787`                             | 对外端口                                                           |
+| `HTTP_BIND`       | 空                                 | 监听地址；留空同时支持 IPv4 与 IPv6，配合 HTTPS 时设为 `127.0.0.1` |
+| `TURN_TIMEOUT_MS` | `30000`                            | 联机时每一步的时限，超时由电脑代打                                 |
+| `AI_PROXY`        | 开启                               | 设为 `off` 关闭 AI 接口转发（见下方「AI 人机」）                   |
+| `TRUST_PROXY`     | 空                                 | 部署在反向代理之后时设为 `1`，按 X-Forwarded-For 识别真实 IP       |
+| `MAX_CONN_PER_IP` | `20`                               | 每个 IP 同时的联机连接数上限                                       |
+| `DESKPARK_IMAGE`  | `ghcr.io/solitern/deskpark:latest` | 使用的镜像与版本                                                   |
+| `NPM_REGISTRY`    | 空                                 | 本地构建时使用的 npm 源                                            |
+| `VITE_SERVER_URL` | 空                                 | 网页与服务器分开部署时，网页连接的 WebSocket 地址（构建时生效）    |
+| `DOMAIN`          | 空                                 | 启用 HTTPS 时的域名                                                |
 
 ### AI 人机与接口转发
 
@@ -163,5 +163,6 @@ WantedBy=multi-user.target
 
 - **房间与对局保存在内存中**：重启或更新容器会结束正在进行的联机对局（玩家会自动重连，但需要重新建房）。建议在没人游玩时更新。持久化已列入路线图。
 - **只运行一个实例**：房间状态不在多个进程之间共享，不要同时开多个副本做负载均衡。
+- **IPv6 联机**：`HTTP_BIND` 留空时端口同时对 IPv4 与 IPv6 开放（旧的 `.env` 里如果写着 `HTTP_BIND=0.0.0.0`，请改为留空）；云服务器还需要在控制台为实例分配 IPv6 地址并在安全组放行。启用 HTTPS 时由 Caddy 对外监听，默认已支持 IPv6。不用 Docker 时服务器默认同时监听两种地址，可用环境变量 `HOST` 指定。
 - **单人模式不依赖服务器**：网页本身是纯静态资源，也可以单独部署到任意静态托管（此时只能玩单人模式）。
 - **棋类导师的引擎**：Stockfish / Fairy-Stockfish 是放在 `engines/` 下的静态文件（共约 3.5MB），在玩家的浏览器里运行，不占服务器 CPU。中国象棋用的 Fairy-Stockfish 是多线程版，要求页面带跨域隔离响应头 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`——自带的服务器已经会发送，反向代理原样转发即可；单独用静态托管时需要自己加上这两个头，否则中国象棋导师会退回内置引擎（仍然可用，只是棋力弱一些）。
