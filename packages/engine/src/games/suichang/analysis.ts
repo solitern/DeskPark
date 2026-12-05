@@ -96,36 +96,39 @@ export function ordinaryBuDa(real: readonly number[], jokers: number): boolean {
   return dfs(0, jokers);
 }
 
-/** 特殊不搭：5 张字牌 + 三门各 3 张，每门恰为 147/258/369；返回最高档 */
+/**
+ * 特殊不搭：字牌至少 5 张（5 / 6 / 7 张，可用财神补位），数牌按三门分，
+ * 每门的数牌都属于 147 / 258 / 369 之一；财神补空缺。
+ *
+ * 三门同一种 → 超豪华 +3，2+1 → 正规 +1，三种都有 → 豪华 +2。
+ * 字牌 6 / 7 张时数牌只剩 8 / 7 张，不再要求每门 3 张，只要每门现有的数牌同属一种。
+ */
 export function specialBuDa(real: readonly number[], jokers: number): BuDaClass | null {
   if (total(real) + jokers !== 14) return null;
   for (let k = 0; k < KINDS; k++) if (real[k] > 1) return null;
   let honorCount = 0;
   for (let k = 27; k < KINDS; k++) if (real[k] > 0) honorCount++;
-  if (honorCount > 5) return null;
-  const needHonors = 5 - honorCount;
+  // 字牌至少 5 张；多出来的字牌从数牌里让位
+  const numberSlots = 14 - Math.max(5, honorCount);
+  let numberCount = 0;
+  for (let k = 0; k < 27; k++) numberCount += real[k];
+  if (numberCount > numberSlots) return null;
   let best: BuDaClass | null = null;
   for (const p0 of PATTERNS)
     for (const p1 of PATTERNS)
       for (const p2 of PATTERNS) {
         const pats = [p0, p1, p2];
-        let missing = needHonors;
         let possible = true;
         for (let s = 0; s < 3; s++) {
-          const pat = pats[s];
-          let cnt = 0;
           for (let r = 1; r <= 9; r++) {
-            if (real[s * 9 + r - 1] === 0) continue;
-            if (!pat.includes(r)) {
+            if (real[s * 9 + r - 1] > 0 && !pats[s].includes(r)) {
               possible = false;
               break;
             }
-            cnt++;
           }
           if (!possible) break;
-          missing += 3 - cnt;
         }
-        if (!possible || missing !== jokers) continue;
+        if (!possible) continue;
         const ids = [patternKey(p0), patternKey(p1), patternKey(p2)];
         const same = ids.filter((x) => x === ids[0]).length;
         const cls: BuDaClass = same === 3 ? 'ultra' : same === 2 ? 'regular' : 'luxury';

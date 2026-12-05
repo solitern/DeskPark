@@ -299,6 +299,16 @@ export function TableShell({
             <li key={i}>{r}</li>
           ))}
         </ol>
+        {ctl.def.meta.rulesImage && (
+          <div className="rules-image-wrap">
+            <img
+              className="rules-image"
+              src={ctl.def.meta.rulesImage}
+              alt={`${ctl.def.meta.name}牌型图示`}
+              loading="lazy"
+            />
+          </div>
+        )}
       </Sheet>
 
       <SettingsSheet open={look} onClose={() => setLook(false)} />

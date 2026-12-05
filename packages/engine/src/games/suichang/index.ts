@@ -53,7 +53,7 @@ type HzTile = Tile;
 export const RULESET = 'suichang-1';
 
 export interface SzOptions {
-  /** 盘数：一盘打到有人筹码清零为止 */
+  /** 盘数：一盘打到有人筹码清零为止；0 = 无限盘 */
   sessions: number;
   chi: boolean;
   joker: boolean;
@@ -179,7 +179,10 @@ export interface SzSessionResult {
   session: number;
   rounds: number;
   chips: number[];
+  /** 本盘输赢 */
   deltas: number[];
+  /** 从第一盘到本盘结束的累计输赢 */
+  totals: number[];
   sanqing: boolean;
   pending: LedgerEntry[];
 }
@@ -195,6 +198,8 @@ export interface SzState {
   dealer: Seat;
   dealerStreak: number;
   chips: number[];
+  /** 跨盘累计输赢（每盘结束加上本盘 deltas） */
+  totals: number[];
   wall: HzTile[];
   /** 留底的 34 张（荒庄判定用，不参与摸牌） */
   reserve: HzTile[];
@@ -267,6 +272,8 @@ export interface SzView {
   dealerStreak: number;
   dealerBase: number;
   chips: number[];
+  /** 跨盘累计输赢 */
+  totals: number[];
   wallCount: number;
   turn: Seat | null;
   flip: HzTile | null;
@@ -590,20 +597,28 @@ function endRound(state: SzState, reason: 'win' | 'wall'): void {
       state.chips[e.from] -= e.actual;
       state.chips[e.to] += e.actual;
     }
+    const deltas = state.chips.map((c) => c - START_CHIPS);
+    const totals = state.totals ?? [0, 0, 0, 0];
+    for (let s = 0; s < N; s++) totals[s] += deltas[s];
+    state.totals = totals;
     state.sessionResult = {
       session: state.session,
       rounds: state.round,
       chips: [...state.chips],
-      deltas: state.chips.map((c) => c - START_CHIPS),
+      deltas,
+      totals: [...totals],
       sanqing,
       pending: [...state.pending],
     };
   }
 
   state.dealer = nextDealer;
+  // 连庄：荒庄 / 庄家胡牌都 +1；庄家下庄才清零（跨盘也保留）
   state.dealerStreak = dealerKeeps ? state.dealerStreak + 1 : 0;
   state.phase =
-    sessionEnded && state.session >= state.options.sessions ? 'matchOver' : 'roundOver';
+    sessionEnded && state.options.sessions > 0 && state.session >= state.options.sessions
+      ? 'matchOver'
+      : 'roundOver';
 }
 
 function completeBa(state: SzState, seat: Seat, tile: HzTile): void {
@@ -924,26 +939,31 @@ export const suichang: GameDefinition<SzState, SzAction, SzView, SzOptions> = {
       '飞财：主动打出财神叫飞财。飞财后下、对、上家各摸一次的「一圈」内，所有人只能摸牌进张、只能自摸，不能吃碰、明杠、抢杠和点炮胡；暗杠、补杠可以。飞财者本人下一次摸牌自摸 +1 番。',
       '行牌：只能吃上家；碰、明杠、暗杠、补杠；杠后从牌墙尾补牌；补杠可以被抢杠；多人能胡时截胡，只算离出牌者最近的一家，其余两家仍各付一份。',
       '胡牌：4 面子 + 1 将、七对、豪华七对、清一色、混一色、碰碰胡、字一色、不搭（普通 / 正规 / 豪华 / 超豪华 / 七风）、全落地（吃碰杠后手牌只剩一张）、七对敲头 / 豪华七对敲头；一家胡牌本局结束。',
-      '不搭判定：白板替身在「不搭 / 七风」里一律算白板字牌，不算它替代的那张牌；真财神仍然是万能牌，可以替代任意牌。',
-      '平胡 0 番 = 1 倍，倍数 = 2^番，不封顶；碰碰胡、混一色、七对各 +1，清一色 +2，字一色 +3（可叠碰碰胡），豪华七对 +1（七对共 2 番），不搭正规 +1 / 豪华 +2 / 超豪华 +3，七风 +1（七张字牌齐全，不能用财神补缺），全落地 +1。',
+      '不搭基本形：无副露；所有牌的种类互不相同；同一门里任意两张点数差 ≥3；字牌互不相同。普通不搭 = 平胡 0 番。',
+      '特殊不搭：字牌至少 5 张（5 / 6 / 7 张，不足 5 张时财神可补）；数牌按三门分，每门的数牌只属于 147 / 258 / 369 之一。三门同一种 = 超豪华 +3，2+1 = 正规 +1，三种都有 = 豪华 +2；字牌 6 / 7 张时数牌为 8 / 7 张，不要求每门 3 张。',
+      '七风：东南西北中发白七张字牌齐全 +1 番，可与正规 / 豪华 / 超豪华叠加（例如七风 + 豪华 = 3 番）。不能用财神补缺，除非财神本身就是缺的那一种。',
+      '花色番型：混一色 / 清一色 / 字一色 判定时，白板替身算白板字牌（例如替四万的白板算白板，不算四万）；胡牌面子 / 吃碰杠仍按替代的那张牌算。真财神仍是万能牌，可补任意一张。',
+      '平胡 0 番 = 1 倍，倍数 = 2^番，不封顶；碰碰胡、混一色、七对各 +1，清一色 +2，字一色 +3（可叠碰碰胡），豪华七对 +1（七对共 2 番），不搭正规 +1 / 豪华 +2 / 超豪华 +3，七风 +1（七张字牌齐全，不能用财神补缺，可与不搭三档叠加），全落地 +1。',
       '过程番：自摸 +1、杠上开花 +1、天胡 / 地胡 +2（不再叠自摸）、飞财自摸 +1、敲头 +1（4 面子 + 财神，或 6 个对子 + 财神；多张财神也可以，只要去掉和牌后加任意牌都能七对；听所有牌，只能自摸，不能点炮）。七对敲头 = 七对 1 + 敲头 1 + 自摸 1 = 3 番（8 倍）；豪华七对敲头再加豪华 1 = 4 番（16 倍）。',
       '付款：自摸三家各付；点炮者付双份、其余两家各付一份；底分 5，涉及庄家时按庄家底分（6 / 8 / 10…，连庄 +2，无上限）。',
       '抢杠承包：抢杠胡只有被抢杠的人付，底分按 50、按牌型番翻倍，等一盘结束再结算。',
-      '荒庄：牌墙留 34 张不摸（摸完 102 张）即荒庄，庄家给其余三家各 5 分，庄家继续坐庄；连庄底分 +2。',
-      '筹码：每人每盘 50，有人清零本盘结束（只付到 0）；三家同时清零为三清，每家额外付 50；每盘结束结算并重置。',
+      '荒庄：牌墙留 34 张不摸（摸完 102 张）即荒庄，庄家给其余三家各 5 分，庄家继续坐庄；连庄底分 +2，跨盘继续累计。',
+      '筹码：每人每盘 50，有人清零本盘结束（只付到 0）；三家同时清零为三清，每家额外付 50；每盘结束结算并重置，累计输赢保留。盘数可选 1 / 3 / 5 / 无限，无限盘时一直打、每盘结算累计。',
     ],
+    rulesImage: '/games/suichang-buda.svg',
   },
   defaultOptions: { sessions: 1, chi: true, joker: true },
   optionFields: [
     {
       key: 'sessions',
       label: '盘数',
-      hint: '一盘打到有人筹码清零为止',
+      hint: '一盘打到有人筹码清零为止；选「无限盘」则一直打，各盘输赢累计',
       type: 'select',
       choices: [
         { value: 1, label: '1 盘' },
         { value: 3, label: '3 盘' },
         { value: 5, label: '5 盘' },
+        { value: 0, label: '无限盘' },
       ],
     },
     { key: 'chi', label: '可以吃', hint: '吃上家打出的牌', type: 'toggle' },
@@ -966,6 +986,7 @@ export const suichang: GameDefinition<SzState, SzAction, SzView, SzOptions> = {
       dealer: rng.int(N),
       dealerStreak: 0,
       chips: [START_CHIPS, START_CHIPS, START_CHIPS, START_CHIPS],
+      totals: [0, 0, 0, 0],
       wall: [],
       reserve: [],
       flip: null,
@@ -1069,7 +1090,6 @@ export const suichang: GameDefinition<SzState, SzAction, SzView, SzOptions> = {
             state.session++;
             state.round = 0;
             state.chips = [START_CHIPS, START_CHIPS, START_CHIPS, START_CHIPS];
-            state.dealerStreak = 0;
             state.pending = [];
             state.ready = [false, false, false, false];
           }
@@ -1210,6 +1230,7 @@ export const suichang: GameDefinition<SzState, SzAction, SzView, SzOptions> = {
       dealerBase:
         state.phase === 'play' || !state.result ? dealerBaseOf(state) : state.result.dealerBase,
       chips: state.chips,
+      totals: [...(state.totals ?? [0, 0, 0, 0])],
       wallCount: state.wall.length,
       turn: state.phase === 'play' ? state.turn : null,
       flip: state.flip,

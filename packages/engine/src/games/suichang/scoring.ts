@@ -1,4 +1,4 @@
-import { KINDS, NUMBER_SUITS, kindSuit } from '../../mahjong/tiles136';
+import { NUMBER_SUITS, hzKindOf, kindSuit } from '../../mahjong/tiles136';
 import { pungWinRaw, sevenPairsRaw, standardWinRaw, total } from '../../mahjong/analysis136';
 import {
   BUDA_FAN,
@@ -103,11 +103,15 @@ export const WALL_RESERVE = 34;
 
 export const scoreOf = (fan: number): number => 2 ** fan;
 
-/** 手牌与副露里出现的花色 */
-function suitsOfHand(counts: readonly number[], melds: readonly MeldShape[]): Set<string> {
+/**
+ * 花色番型（清一色 / 混一色 / 字一色）用的花色集合。
+ * 白板替身按白板字牌算（与不搭一致）；真财神是万能牌，不占花色。
+ */
+function suitsOfWinning(concealed: readonly Tile[], melds: readonly MeldShape[]): Set<string> {
   const suits = new Set<string>();
-  for (let k = 0; k < KINDS; k++) {
-    if (counts[k] > 0) suits.add(kindSuit(k));
+  for (const t of concealed) {
+    if (t.joker) continue;
+    suits.add(t.sub ? 'jian' : kindSuit(hzKindOf(t)));
   }
   for (const m of melds) suits.add(kindSuit(m.kind));
   return suits;
@@ -150,7 +154,7 @@ export function evaluateWin(
     const haohua = qidui && real.some((n) => n >= 4);
     const pengpeng =
       melds.every((m) => m.type !== 'chi') && pungWinRaw(real, jokers, setsNeeded);
-    const suits = suitsOfHand(real, melds);
+    const suits = suitsOfWinning(concealed, melds);
     const numberSuits = [...suits].filter((s) =>
       (NUMBER_SUITS as readonly string[]).includes(s),
     );
@@ -184,8 +188,8 @@ export function evaluateWin(
       id: buda === 'ordinary' ? 'pinghu' : `buda_${buda}`,
       fan: BUDA_FAN[buda],
     });
-    // 七风：不搭手里东南西北中发白七张字牌齐全
-    if (buda === 'ordinary' && isSevenWinds(buDa.real, buDa.jokers, jokerKind))
+    // 七风：不搭手里东南西北中发白七张字牌齐全，+1 番（可与正规 / 豪华 / 超豪华叠加）
+    if (isSevenWinds(buDa.real, buDa.jokers, jokerKind))
       items.push({ id: 'qifeng', fan: 1 });
   }
 

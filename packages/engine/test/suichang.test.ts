@@ -166,6 +166,17 @@ describe('遂昌麻将 · 番与计分', () => {
     expect(win('EEE SSS WWW NNN ZZ')!.fan).toBe(4); // 字一色 3 + 碰碰胡 1
   });
 
+  it('混一色：白板替身算白板字牌，不算它替的那张', () => {
+    // 财神是 7 条，两张白板替身显示成 7 条；不搭/花色判定里都算白板
+    const jk = kindOf('7s');
+    const pool = new Pool();
+    const white = [pool.one(jk), pool.one(jk)].map((t) => ({ ...t, sub: true }));
+    const hand = [...pool.tiles('123m 456m 789m E E E'), ...white];
+    const v = sz.evaluateWin(hand, [], jk, CTX)!;
+    expect(v.patterns.map((p) => p.id)).toContain('hunyise');
+    expect(v.fan).toBe(1);
+  });
+
   it('不搭：普通 0 番，正规 +1，豪华 +2，超豪华 +3', () => {
     const ordinary = win('E S W N Z 147m 258p 149s')!;
     expect(ordinary.buda).toBe('ordinary');
@@ -199,9 +210,10 @@ describe('遂昌麻将 · 番与计分', () => {
     const sub = { ...new Pool().one(kindOf('1m')), sub: true };
     const hand = [...new Pool().tiles('147m 258p 9s E S W N Z F'), sub];
     const v = sz.evaluateWin(hand, [], kindOf('1m'), CTX)!;
-    expect(v.buda).toBe('ordinary');
+    // 147 / 258 / 369 三种都有：豪华不搭 2 番，再叠七风 +1
+    expect(v.buda).toBe('luxury');
     expect(v.patterns.map((p) => p.id)).toContain('qifeng');
-    expect(v.fan).toBe(1);
+    expect(v.fan).toBe(3);
   });
 
   it('敲头：财神做将，听所有牌，只能自摸', () => {
@@ -276,18 +288,41 @@ describe('遂昌麻将 · 番与计分', () => {
   it('七风：七张字牌齐全 +1 番，财神不能补缺', () => {
     const hand = 'E S W N Z F B 147m 258p 9s';
     const v = win(hand)!;
-    expect(v.buda).toBe('ordinary');
-    expect(v.fan).toBe(1);
+    // 七风手是 7 张字牌 + 7 张数牌；三门正好 147 / 258 / 369，豪华不搭叠七风
+    expect(v.buda).toBe('luxury');
+    expect(v.fan).toBe(3); // 豪华 2 + 七风 1
     expect(v.patterns.map((p) => p.id)).toContain('qifeng');
-    expect(win(hand, [], null, { selfDrawn: true })!.fan).toBe(2);
-    // 缺东、用别的财神补：能胡，但不算七风
+    expect(win(hand, [], null, { selfDrawn: true })!.fan).toBe(4);
+    // 缺东、用别的财神补：能胡（6 字 + 三门仍是豪华不搭），但不算七风
     const jokerKind = kindOf('1p');
     const noEast = win('S W N Z F B 147m 258p 9s 1p', [], jokerKind)!;
-    expect(noEast.buda).toBe('ordinary');
-    expect(noEast.fan).toBe(0);
-    // 财神正好是东：可以当东用，算七风
+    expect(noEast.buda).toBe('luxury');
+    expect(noEast.fan).toBe(2);
+    expect(noEast.patterns.map((p) => p.id)).not.toContain('qifeng');
+    // 财神正好是东：可以当东用，七风 + 豪华 = 3 番
     const eastJoker = win('S W N Z F B 147m 258p 9s E', [], kindOf('E'))!;
-    expect(eastJoker.fan).toBe(1);
+    expect(eastJoker.fan).toBe(3);
+    expect(eastJoker.patterns.map((p) => p.id)).toContain('qifeng');
+  });
+
+  it('七风 + 豪华：258 万 / 6 条 / 47 筒 + 财神', () => {
+    const jk = kindOf('4s');
+    const pool = new Pool();
+    const joker = { ...pool.one(jk), joker: true };
+    const white = { ...pool.one(kindOf('1m')), sub: true }; // 白板替身，不搭里算白板
+    const hand = [...pool.tiles('258m 6s 47p E S W N Z F'), white, joker];
+    const v = sz.evaluateWin(hand, [], jk, CTX)!;
+    // 三门分别是 258 / 369 / 147 → 豪华 2 番，七张字牌再 +1
+    expect(v.buda).toBe('luxury');
+    expect(v.patterns.map((p) => p.id)).toContain('qifeng');
+    expect(v.fan).toBe(3);
+  });
+
+  it('6 张字牌也能算豪华不搭（数牌三门 147/258/369）', () => {
+    const v = win('E S W N Z F 147m 258p 36s')!;
+    expect(v.buda).toBe('luxury');
+    expect(v.fan).toBe(2);
+    expect(v.patterns.map((p) => p.id)).not.toContain('qifeng');
   });
 
   it('全落地：4 组副露 + 将 +1 番（吃碰杠都算）', () => {
@@ -401,6 +436,70 @@ describe('遂昌麻将 · 支付', () => {
     expect(s.result!.reason).toBe('wall');
     expect(s.chips).toEqual([35, 55, 55, 55]);
     expect(s.dealerStreak).toBe(1);
+  });
+
+  it('荒庄连庄跨盘累计：二庄→三庄，底分 8→10', () => {
+    const pool = new Pool();
+    const players = [
+      player({ hand: [...pool.tiles('1m 4m 7m 9m 2s 6s 8s 1p 3p 5p 7p 9p'), pool.one(kindOf('9m'))] }),
+      player({ hand: pool.tiles(JUNK[1]) }),
+      player({ hand: pool.tiles(JUNK[2]) }),
+      player({ hand: pool.tiles(JUNK[3]) }),
+    ];
+    let s = baseState(players, {
+      turn: 0,
+      wall: [],
+      chips: [5, 50, 50, 50],
+      options: { sessions: 3, chi: true, joker: false },
+    });
+    s = act(s, 0, { type: 'discard', tile: s.players[0].hand[0].id });
+    expect(s.result!.sessionEnded).toBe(true);
+    expect(s.dealerStreak).toBe(1); // 二庄
+    // 荒庄清袋后开下一盘：庄家不变，连庄数跨盘保留
+    for (const seat of [0, 1, 2, 3]) s = act(s, seat, { type: 'ready' });
+    expect(s.session).toBe(2);
+    expect(s.dealer).toBe(0);
+    expect(s.dealerStreak).toBe(1);
+    expect(suichang.view(s, 0).dealerBase).toBe(8);
+    // 再荒庄一次：二庄 → 三庄，底分 10（清空牌墙与别家手牌，避免被碰/胡）
+    s.wall = [];
+    for (const p of s.players.slice(1)) p.hand = [];
+    s = act(s, 0, { type: 'discard', tile: s.players[0].hand[0].id });
+    expect(s.dealerStreak).toBe(2);
+    // 结算页显示的是本局底分 8；下一局才用 10
+    for (const seat of [0, 1, 2, 3]) s = act(s, seat, { type: 'ready' });
+    expect(suichang.view(s, 0).dealerBase).toBe(10);
+  });
+
+  it('无限盘：盘末继续，累计输赢跨盘相加', () => {
+    const pool = new Pool();
+    const players = [
+      player({ hand: [...pool.tiles('1m 4m 7m 9m 2s 6s 8s 1p 3p 5p 7p 9p'), pool.one(kindOf('9m'))] }),
+      player({ hand: pool.tiles(JUNK[1]) }),
+      player({ hand: pool.tiles(JUNK[2]) }),
+      player({ hand: pool.tiles(JUNK[3]) }),
+    ];
+    let s = baseState(players, {
+      turn: 0,
+      wall: [],
+      chips: [5, 50, 50, 50],
+      options: { sessions: 0, chi: true, joker: false },
+    });
+    s = act(s, 0, { type: 'discard', tile: s.players[0].hand[0].id });
+    expect(s.result!.sessionEnded).toBe(true);
+    expect(s.phase).toBe('roundOver'); // 无限盘不会 matchOver
+    // 一盘按 50 筹码起算：庄家从 5 清袋，本盘 -50；其余三家按荒庄各 +5
+    expect(s.sessionResult!.totals).toEqual([-50, 5, 0, 0]);
+    for (const seat of [0, 1, 2, 3]) s = act(s, seat, { type: 'ready' });
+    expect(s.totals).toEqual([-50, 5, 0, 0]);
+    // 第二盘再荒庄，累计相加
+    s.chips = [5, 50, 50, 50];
+    s.wall = [];
+    for (const p of s.players.slice(1)) p.hand = [];
+    s = act(s, 0, { type: 'discard', tile: s.players[0].hand[0].id });
+    expect(s.sessionResult!.totals).toEqual([-100, 10, 0, 0]);
+    expect(s.totals).toEqual([-100, 10, 0, 0]);
+    expect(s.phase).toBe('roundOver');
   });
 
   it('抢杠承包：只有杠的人付，平胡 50、碰碰胡 100，盘末结算', () => {

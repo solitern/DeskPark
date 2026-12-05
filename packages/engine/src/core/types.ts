@@ -42,6 +42,8 @@ export interface GameMeta {
   defaultPlayers: number;
   /** 规则要点（展示在规则面板） */
   rules: string[];
+  /** 规则面板底部可选的牌型图示（public 下的路径） */
+  rulesImage?: string;
   /** 是否为示例 / 实验玩法 */
   experimental?: boolean;
   /** 电脑出牌的思考时间范围（毫秒） */

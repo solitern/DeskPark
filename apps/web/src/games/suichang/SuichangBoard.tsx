@@ -392,9 +392,15 @@ export default function SuichangBoard({ ctl }: { ctl: Ctl }) {
           {v.options.sessions ? ` / ${v.options.sessions}` : ''} 盘 · 第{' '}
           <b className="num">{v.round}</b> 局
         </span>
+        {v.options.sessions === 0 && <span className="chip">无限盘</span>}
         <span className="chip">
           底分 <b className="num">{v.dealerBase}</b>
         </span>
+        {v.dealerStreak > 0 && (
+          <span className="chip">
+            连庄 <b className="num">{v.dealerStreak + 1}</b>
+          </span>
+        )}
         {jokerName && jokerKind !== null && (
           <span
             className="chip is-gold sz-jokerchip"
@@ -845,7 +851,7 @@ function RoundResult({
           {` · 本局庄 ${ctl.players[r.dealer].name}（底分 ${r.dealerBase}）`}
           {r.sessionEnded
             ? ` · 本盘结束（${r.sanqing ? '三清' : '有人清袋'}）`
-            : ` · 下局 ${ctl.players[r.nextDealer].name} 坐庄`}
+            : ` · 下局 ${ctl.players[r.nextDealer].name} 坐庄（底分 ${sz.DEALER_BASE + sz.DEALER_STEP * v.dealerStreak}）`}
         </div>
         <button type="button" className="sz-result-score" onClick={onScore}>
           查看计分面板 · 每局流水与待结算
@@ -917,6 +923,7 @@ function RoundResult({
                   <th>玩家</th>
                   <th className="num">筹码</th>
                   <th className="num">本盘</th>
+                  <th className="num">累计</th>
                 </tr>
               </thead>
               <tbody>
@@ -926,6 +933,11 @@ function RoundResult({
                     <td className="num">{v.sessionResult!.chips[s]}</td>
                     <td className={`num ${v.sessionResult!.deltas[s] >= 0 ? 'delta-pos' : 'delta-neg'}`}>
                       {signed(v.sessionResult!.deltas[s])}
+                    </td>
+                    <td
+                      className={`num ${(v.sessionResult!.totals?.[s] ?? 0) >= 0 ? 'delta-pos' : 'delta-neg'}`}
+                    >
+                      {signed(v.sessionResult!.totals?.[s] ?? 0)}
                     </td>
                   </tr>
                 ))}

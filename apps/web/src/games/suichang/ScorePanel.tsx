@@ -42,7 +42,7 @@ export function ScorePanel({ ctl, v }: { ctl: Ctl; v: sz.SzView }) {
       <div className="sz-score__meta">
         <span>
           第 <b className="num">{v.session}</b>
-          {v.options.sessions ? ` / ${v.options.sessions}` : ''} 盘
+          {v.options.sessions ? ` / ${v.options.sessions}` : '（无限）'} 盘
         </span>
         <span>
           第 <b className="num">{v.round}</b> 局
@@ -65,6 +65,7 @@ export function ScorePanel({ ctl, v }: { ctl: Ctl; v: sz.SzView }) {
               <th>玩家</th>
               <th className="num">筹码</th>
               <th className="num">本盘</th>
+              <th className="num">累计</th>
               {pending.length > 0 && <th className="num">待结算</th>}
             </tr>
           </thead>
@@ -83,6 +84,11 @@ export function ScorePanel({ ctl, v }: { ctl: Ctl; v: sz.SzView }) {
                   <td className="num">{v.chips[s]}</td>
                   <td className={`num ${delta >= 0 ? 'delta-pos' : 'delta-neg'}`}>
                     {signed(delta)}
+                  </td>
+                  <td
+                    className={`num ${(v.totals?.[s] ?? 0) >= 0 ? 'delta-pos' : 'delta-neg'}`}
+                  >
+                    {signed(v.totals?.[s] ?? 0)}
                   </td>
                   {pending.length > 0 && (
                     <td

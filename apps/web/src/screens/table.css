@@ -200,6 +200,18 @@
   color: var(--accent);
   font-weight: 600;
 }
+.rules-image-wrap {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbf8f0;
+  overflow-x: auto;
+}
+.rules-image {
+  display: block;
+  width: 100%;
+  min-width: 700px;
+}
 
 .felt-picker {
   display: flex;
