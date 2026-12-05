@@ -34,6 +34,8 @@ export interface GameUI {
   wildIds?: number[];
   /** 自定义大厅卡片插画（桌游等非牌类玩法） */
   Art?: ComponentType;
+  /** 规则面板里的额外说明（牌型图鉴等） */
+  RulesExtra?: ComponentType;
 }
 
 const c = (id: number, suit: Card['suit'], rank: number): Card => ({ id, suit, rank });
@@ -88,6 +90,7 @@ export const GAME_UIS: GameUI[] = [
   {
     id: 'suichang',
     Board: lazy(() => import('./suichang/SuichangBoard')),
+    RulesExtra: lazy(() => import('./suichang/SuichangRules')),
     tint: ['#8a5a3c', '#3f2a1c'],
     showcase: [],
     tiles: [

@@ -12,8 +12,9 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { ChatPanel } from '../components/Chat';
+import { getGameUI } from '../games';
 import { PixelAvatar } from '../components/pixel/PixelAvatar';
 import { Button, IconButton, Sheet, toast } from '../components/ui';
 import { replyChat } from '../lib/ai/agent';
@@ -61,6 +62,7 @@ export function TableShell({
   const [chatOpen, setChatOpen] = useState(false);
   const net = useOnline();
   const online_ = ctl.mode === 'online';
+  const RulesExtra = getGameUI(ctl.def.meta.id)?.RulesExtra;
   // 人机局：聊天只在本地记录；被 AI 接管的电脑会偶尔发言，也会回应玩家
   const [localChat, setLocalChat] = useState<ChatMessage[]>([]);
   const chatMessages = online_ ? net.chat : localChat;
@@ -299,6 +301,11 @@ export function TableShell({
             <li key={i}>{r}</li>
           ))}
         </ol>
+        {RulesExtra && (
+          <Suspense fallback={null}>
+            <RulesExtra />
+          </Suspense>
+        )}
         {ctl.def.meta.rulesImage && (
           <div className="rules-image-wrap">
             <img

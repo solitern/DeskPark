@@ -834,3 +834,72 @@
 .sz-result-score:hover {
   color: var(--ink);
 }
+
+/* ---------- 规则面板：牌型图鉴 ---------- */
+.sc-rules {
+  margin-top: 18px;
+  text-align: left;
+}
+.sc-rules__formula {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(31, 92, 79, 0.08);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.sc-rules__group {
+  margin-top: 18px;
+}
+.sc-rules__group h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.sc-rules__desc {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ink-3);
+}
+.sc-rule {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.sc-rule__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sc-rule__head b {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.sc-rule__fan {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.sc-rule__hand {
+  --sc-rule-tile: clamp(18px, 4vw, 30px);
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 6px 0 2px;
+}
+.sc-rule__gap {
+  flex: none;
+  width: 10px;
+}
+.sc-rule__note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ink-3);
+}
