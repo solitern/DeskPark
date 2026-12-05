@@ -191,6 +191,37 @@ describe('联机服务器', () => {
     e.close();
   }, 15000);
 
+  it('出牌记录：每步随 last.log 下发，中途加入时补发一段', async () => {
+    const h = new TestClient();
+    await h.opened;
+    h.send({ t: 'hello', token: 'token-logloglogloglog1', name: '庄', v: PROTOCOL_VERSION });
+    h.send({ t: 'create', gameId: 'sichuan', seats: 4 });
+    const created = await h.wait('room');
+    for (const seat of [1, 2, 3]) h.send({ t: 'bot', seat, add: true });
+    await h.wait('room', (m) => m.room.seats.every((s) => s.kind !== 'empty'));
+    h.send({ t: 'start' });
+    h.send({ t: 'auto', on: true });
+    const withDiscard = await h.wait(
+      'game',
+      (m) => !!m.last?.log?.some((l) => l.text.startsWith('打出')),
+      12000,
+    );
+    expect(withDiscard.log).toBeUndefined();
+    const line = withDiscard.last!.log!.find((l) => l.text.startsWith('打出'))!;
+    expect(line.seat).toBe(withDiscard.last!.seat);
+    expect(line.text).toMatch(/^打出 [一二三四五六七八九][万条筒]$/);
+
+    // 观战者中途加入：第一条对局消息带上已有的记录
+    const w = new TestClient();
+    await w.opened;
+    w.send({ t: 'hello', token: 'token-logloglogloglog2', name: '看', v: PROTOCOL_VERSION });
+    w.send({ t: 'join', code: created.room.code });
+    const first = await w.wait('game');
+    expect(first.log?.some((l) => l.text.startsWith('打出'))).toBe(true);
+    h.close();
+    w.close();
+  }, 20000);
+
   it('UON 联机：只收到自己的手牌，可以摸牌', async () => {
     const f = new TestClient();
     await f.opened;

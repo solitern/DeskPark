@@ -24,6 +24,20 @@ export function createStore<T extends object>(key: string, initial: T) {
 }
 
 export type FeltTheme = 'jade' | 'indigo' | 'wine' | 'graphite';
+/** 人机出牌速度：standard 用各玩法自带的节奏，其余为每一步随机等待的秒数范围 */
+export type BotPace = 'standard' | 'relaxed' | 'slow' | 'slower';
+
+export const BOT_PACES: {
+  value: BotPace;
+  label: string;
+  hint: string;
+  ms: [number, number] | null;
+}[] = [
+  { value: 'standard', label: '标准', hint: '各玩法默认节奏，约 0.5–1.5 秒', ms: null },
+  { value: 'relaxed', label: '舒缓', hint: '每步随机等 1–2 秒', ms: [1000, 2000] },
+  { value: 'slow', label: '慢', hint: '每步随机等 2–3.5 秒', ms: [2000, 3500] },
+  { value: 'slower', label: '很慢', hint: '每步随机等 3–5 秒', ms: [3000, 5000] },
+];
 export type ColorTheme = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -40,6 +54,8 @@ export interface Settings {
   mjCoach: boolean;
   /** 麻将导师精算：后台模拟若干局修正出牌建议（低端手机可以关） */
   mjCoachMc: boolean;
+  /** 人机局里电脑出牌的速度 */
+  botPace: BotPace;
 }
 
 export const settings = createStore<Settings>('park.settings', {
@@ -52,7 +68,14 @@ export const settings = createStore<Settings>('park.settings', {
   coach: false,
   mjCoach: false,
   mjCoachMc: true,
+  botPace: 'standard',
 });
+
+/** 当前设置下电脑每一步的等待范围（毫秒）；标准速度返回 null，交给玩法自己决定 */
+export function botPaceRange(): [number, number] | null {
+  const pace = settings.get().botPace;
+  return BOT_PACES.find((p) => p.value === pace)?.ms ?? null;
+}
 
 const NAMES = [
   '清风',

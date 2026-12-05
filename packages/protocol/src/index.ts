@@ -46,6 +46,15 @@ export interface ChatMessage {
   seat?: number | null;
 }
 
+/** 一条出牌记录：seat 为 null 表示系统消息 */
+export interface PlayLogLine {
+  seat: number | null;
+  text: string;
+}
+
+/** 加入 / 重连时补发的出牌记录条数 */
+export const PLAY_LOG_SYNC = 120;
+
 export const CHAT_MAX_LENGTH = 100;
 export const CHAT_HISTORY = 60;
 
@@ -118,8 +127,13 @@ export type ServerMessage =
       deadlines: Record<number, number>;
       serverTime: number;
       over: boolean;
-      /** 最近一次动作的座位与类型（不含具体内容，避免泄露隐藏信息） */
-      last: { seat: number; type: string } | null;
+      /**
+       * 最近一次动作的座位与类型（不含具体内容，避免泄露隐藏信息），
+       * log 是这一步产生的出牌记录（只有公开信息）
+       */
+      last: { seat: number; type: string; log?: PlayLogLine[] } | null;
+      /** 加入 / 重连时附带的出牌记录（最近若干条）；平时只靠 last.log 增量追加 */
+      log?: PlayLogLine[];
     }
   | { t: 'left' }
   | { t: 'error'; message: string; code?: string }

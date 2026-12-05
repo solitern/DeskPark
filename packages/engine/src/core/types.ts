@@ -86,6 +86,18 @@ export interface GameDefinition<S = any, A = any, V = any, O = any> {
    * 返回 null 表示这一步不需要大模型（例如"准备"），由规则电脑处理。
    */
   aiPrompt?(view: V, seat: Seat, rng: Rng): AiPrompt<A> | null;
+  /**
+   * 可选：出牌记录。prev / next 是动作前后的完整状态，返回这一步产生的记录行。
+   * 记录会发给所有人（包括联机的其他玩家），所以只能写公开信息：打出的牌、碰杠胡等，
+   * 不能写手牌、换牌内容这类隐藏信息。没有值得记录的内容时返回 null 或空数组。
+   */
+  describe?(prev: S, next: S, seat: Seat, action: A): PlayLogLine[] | null;
+}
+
+/** 一条出牌记录：seat 为 null 表示系统消息（例如「第 2 盘开始」） */
+export interface PlayLogLine {
+  seat: Seat | null;
+  text: string;
 }
 
 /** 交给大模型的一个候选动作 */

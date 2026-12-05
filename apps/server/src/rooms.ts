@@ -13,6 +13,7 @@ import {
   EMOTES,
   cleanChatText,
   cleanPlayerName,
+  PLAY_LOG_SYNC,
   PROTOCOL_VERSION,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -160,7 +161,8 @@ class Room {
     }
   }
 
-  sendGame(clientId: string): void {
+  /** withLog：加入 / 重连时补发最近的出牌记录；广播每一步时只带 last.log 增量 */
+  sendGame(clientId: string, withLog = false): void {
     const t = this.table;
     const c = this.hub.clientById(clientId);
     if (!t || !c?.send) return;
@@ -178,8 +180,12 @@ class Room {
         ? {
             seat: t.lastAction.seat,
             type: String((t.lastAction.action as { type?: unknown })?.type ?? ''),
+            log: t.lastAction.log.length ? t.lastAction.log : undefined,
           }
         : null,
+      log: withLog
+        ? t.log.slice(-PLAY_LOG_SYNC).map(({ seat: s, text }) => ({ seat: s, text }))
+        : undefined,
     });
   }
 
@@ -348,7 +354,7 @@ export class Hub {
         room.table?.setConnected(seat, true);
       }
       room.broadcastRoom();
-      room.sendGame(client.id);
+      room.sendGame(client.id, true);
       room.sendChatHistory(client.id);
     } else {
       client.roomCode = null;
@@ -419,7 +425,7 @@ export class Hub {
         }
         r.lastActive = Date.now();
         r.broadcastRoom();
-        r.sendGame(c.id);
+        r.sendGame(c.id, true);
         if (isNew) r.system(`${c.name} 加入了房间${r.seatOf(c.id) === null ? '（观战）' : ''}`);
         r.sendChatHistory(c.id);
         return;
@@ -509,7 +515,7 @@ export class Hub {
         const err = room.table.act(seat, msg.action);
         if (err) {
           this.error(c, err);
-          room.sendGame(c.id);
+          room.sendGame(c.id, true);
         }
         return;
       }

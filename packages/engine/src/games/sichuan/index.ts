@@ -16,12 +16,14 @@ import {
 } from '../../mahjong/tiles';
 import { scAiPrompt } from './ai';
 import { sichuanBot } from './bot';
+import { describeSichuan } from './log';
 import type { MeldShape, WinScore } from './scoring';
 import { FAN_CAP, evaluateHand, scoreOf, scoreWin } from './scoring';
 
 export * from './scoring';
 export * from './coach';
 export * from './coach/mc';
+export { scKindLabel } from './log';
 
 /**
  * 四川麻将 · 成都血战到底（规则版本 chengdu-xz-1）。
@@ -1193,6 +1195,7 @@ export const sichuan: GameDefinition<ScState, ScAction, ScView, ScOptions> = {
   },
 
   isOver: (state) => state.phase === 'matchOver',
+  describe: describeSichuan,
 
   bot: sichuanBot,
   aiPrompt: scAiPrompt,

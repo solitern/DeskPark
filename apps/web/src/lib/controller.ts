@@ -1,4 +1,4 @@
-import type { AnyGame, TableSeat } from '@park/engine';
+import type { AnyGame, PlayLogLine, TableSeat } from '@park/engine';
 import { Table, getGame } from '@park/engine';
 import { AVATARS } from '@park/protocol';
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
@@ -8,7 +8,7 @@ import { aiCapable, aiTurn } from './ai/turn';
 import { online, useOnline } from './online';
 import { storage } from './platform';
 import { navigate } from './router';
-import { profile } from './store';
+import { botPaceRange, profile } from './store';
 
 export interface PlayerInfo {
   name: string;
@@ -47,6 +47,8 @@ export interface GameController<V = any, A = any> {
   canRestart: boolean;
   restart(): void;
   leave(): void;
+  /** 出牌记录；玩法没有实现记录时为 null */
+  log: PlayLogLine[] | null;
 }
 
 /** 为电脑玩家挑选互不重复的形象，名字取自形象 */
@@ -88,6 +90,8 @@ function makeTable(
   });
   const table: Table = new Table(def, seats, restore?.options ?? options, {
     humanTimeoutMs: null,
+    // 人机出牌速度：每次排队时读取设置，对局中途调整也立即生效
+    botDelayMs: botPaceRange,
     initialState: restore?.state,
     onError: (e) => console.warn('[table]', e),
     delegate: (seat, ctx) => aiTurn(table, seat, ctx),
@@ -213,6 +217,7 @@ export function useLocalController(
         );
       },
       leave: () => navigate('/'),
+      log: def.describe ? table.log.slice() : null,
     };
     // table.version 变化时重新生成快照
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,6 +266,7 @@ export function useOnlineController(): GameController | null {
         online.send({ t: 'leave' });
         navigate('/');
       },
+      log: def.describe ? s.log : null,
     };
-  }, [room, def, game, s.clockOffset, s.playerId, s.you]);
+  }, [room, def, game, s.clockOffset, s.playerId, s.you, s.log]);
 }

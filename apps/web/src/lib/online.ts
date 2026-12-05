@@ -1,4 +1,10 @@
-import type { ChatMessage, ClientMessage, RoomSnapshot, ServerMessage } from '@park/protocol';
+import type {
+  ChatMessage,
+  ClientMessage,
+  PlayLogLine,
+  RoomSnapshot,
+  ServerMessage,
+} from '@park/protocol';
 import { CHAT_HISTORY, PROTOCOL_VERSION } from '@park/protocol';
 import { useSyncExternalStore } from 'react';
 import { serverUrl } from './platform';
@@ -27,7 +33,12 @@ export interface OnlineState {
   emotes: Emote[];
   /** 当前房间的聊天记录 */
   chat: ChatMessage[];
+  /** 当前对局的出牌记录（本地累积：加入时补发一段，之后每步追加） */
+  log: PlayLogLine[];
 }
+
+/** 本地最多保留的出牌记录条数 */
+const LOG_KEEP = 300;
 
 const initial: OnlineState = {
   status: 'idle',
@@ -39,6 +50,7 @@ const initial: OnlineState = {
   error: null,
   emotes: [],
   chat: [],
+  log: [],
 };
 
 /** 联机客户端：自动重连（指数退避）、离线消息排队、状态可订阅。 */
@@ -162,6 +174,16 @@ class OnlineClient {
     this.patch({ error: null });
   }
 
+  /** 出牌记录：有补发就整段替换；否则只在版本前进时追加这一步的记录，避免重复 */
+  private nextLog(m: GameMessage): PlayLogLine[] {
+    const prev = this.state.game;
+    const sameMatch = !!prev && prev.matchNo === m.matchNo;
+    if (m.log) return m.log.slice(-LOG_KEEP);
+    const base = sameMatch ? this.state.log : [];
+    if (!m.last?.log?.length || (sameMatch && m.version <= prev.version)) return base;
+    return [...base, ...m.last.log].slice(-LOG_KEEP);
+  }
+
   private onMessage(m: ServerMessage) {
     switch (m.t) {
       case 'welcome':
@@ -195,15 +217,15 @@ class OnlineClient {
           this.state.game.version > m.version
         )
           break;
-        this.patch({ game: m, clockOffset: m.serverTime - Date.now() });
+        this.patch({ game: m, clockOffset: m.serverTime - Date.now(), log: this.nextLog(m) });
         break;
       case 'left':
-        this.patch({ room: null, you: null, game: null, chat: [] });
+        this.patch({ room: null, you: null, game: null, chat: [], log: [] });
         break;
       case 'error':
         this.patch({ error: { message: m.message, code: m.code, at: Date.now() } });
         if (m.code === 'no-room' && this.state.room) {
-          this.patch({ room: null, you: null, game: null, chat: [] });
+          this.patch({ room: null, you: null, game: null, chat: [], log: [] });
         }
         if (m.code === 'replaced') {
           this.wanted = false;

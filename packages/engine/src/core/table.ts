@@ -1,7 +1,7 @@
 import { Rng, randomSeed } from './rng';
 import type { TimerHandle } from './timers';
 import { clearTimer, setTimer } from './timers';
-import type { AnyGame, Seat } from './types';
+import type { AnyGame, PlayLogLine, Seat } from './types';
 import { SYSTEM_SEAT } from './types';
 
 export interface TableSeat {
@@ -22,6 +22,11 @@ export interface TableConfig {
   humanTimeoutMs?: number | null;
   /** 托管 / 离线玩家的代打延迟 */
   autoDelayMs?: number;
+  /**
+   * 可选：电脑玩家每一步的思考时间范围（毫秒）。每次排队时调用，所以中途改设置会立即生效；
+   * 返回 null 或不提供时使用玩法自带的 meta.botDelayMs。
+   */
+  botDelayMs?: () => [number, number] | null;
   /** 便于测试：关闭所有定时器，由调用方手动推进 */
   manual?: boolean;
   seed?: number;
@@ -45,7 +50,18 @@ export interface LastAction {
   seat: Seat;
   action: unknown;
   at: number;
+  /** 这一步产生的出牌记录（公开信息） */
+  log: PlayLogLine[];
 }
+
+/** 牌桌保存的出牌记录 */
+export interface PlayLogEntry extends PlayLogLine {
+  seq: number;
+  at: number;
+}
+
+/** 牌桌最多保留的出牌记录条数 */
+export const PLAY_LOG_LIMIT = 300;
 
 type Listener = () => void;
 
@@ -59,6 +75,9 @@ export class Table<G extends AnyGame = AnyGame> {
   lastAction: LastAction | null = null;
   /** 各座位本次行动的截止时间戳（毫秒），用于前端显示倒计时 */
   deadlines: Record<number, number> = {};
+  /** 出牌记录（玩法实现了 describe 才有内容） */
+  log: PlayLogEntry[] = [];
+  private logSeq = 0;
 
   private listeners = new Set<Listener>();
   private seatTimers = new Map<Seat, TimerHandle>();
@@ -142,13 +161,15 @@ export class Table<G extends AnyGame = AnyGame> {
       return '无效操作';
     }
     if (err) return err;
+    const prev = this.state;
     this.state = this.def.apply(this.state, seat, action);
     this.version++;
+    const lines = this.describe(prev, seat, action);
     if (this.thinkingSeats.size) {
       const stillActive = new Set(this.def.activeSeats(this.state));
       for (const s of this.thinkingSeats) if (!stillActive.has(s)) this.thinkingStale.add(s);
     }
-    this.lastAction = { seat, action, at: Date.now() };
+    this.lastAction = { seat, action, at: Date.now(), log: lines };
     this.schedule(seat);
     this.emit();
     return null;
@@ -233,6 +254,22 @@ export class Table<G extends AnyGame = AnyGame> {
     this.listeners.clear();
   }
 
+  private describe(prev: ReturnType<G['setup']>, seat: Seat, action: unknown): PlayLogLine[] {
+    if (!this.def.describe) return [];
+    let lines: PlayLogLine[] | null = null;
+    try {
+      lines = this.def.describe(prev, this.state, seat, action);
+    } catch (e) {
+      // 记录出错不能影响对局
+      this.config.onError?.(e);
+    }
+    if (!lines?.length) return [];
+    const at = Date.now();
+    for (const l of lines) this.log.push({ ...l, seq: ++this.logSeq, at });
+    if (this.log.length > PLAY_LOG_LIMIT) this.log.splice(0, this.log.length - PLAY_LOG_LIMIT);
+    return lines;
+  }
+
   private clearAllTimers(): void {
     for (const t of this.seatTimers.values()) clearTimer(t);
     this.seatTimers.clear();
@@ -299,7 +336,7 @@ export class Table<G extends AnyGame = AnyGame> {
       if (this.isAutomated(seat)) {
         const s = this.seats[seat];
         if (s?.isBot) {
-          const [lo, hi] = this.def.meta.botDelayMs ?? [600, 1200];
+          const [lo, hi] = this.config.botDelayMs?.() ?? this.def.meta.botDelayMs ?? [600, 1200];
           delay = lo + Math.random() * (hi - lo);
         } else {
           delay = this.config.autoDelayMs ?? 700;
