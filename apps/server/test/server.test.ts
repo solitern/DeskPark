@@ -207,7 +207,8 @@ describe('联机服务器', () => {
     const view = mine.view as V;
     expect(view.hand.length).toBe(view.counts[0]);
     expect(JSON.stringify(view)).not.toContain('"hands"');
-    expect(JSON.stringify(view)).not.toContain('guilty');
+    // 质疑结算后的公开事件里本来就带 guilty；这里只检查尚未结算的 pending 不泄露
+    expect(JSON.stringify((view as { pending?: unknown }).pending ?? null)).not.toContain('guilty');
     f.send({ t: 'act', action: { type: 'draw' } });
     const after = await f.wait('game', (m) => m.version > mine.version);
     expect((after.view as V).hand.length).toBeGreaterThanOrEqual(view.hand.length);

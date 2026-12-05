@@ -18,8 +18,9 @@ services:
         VITE_SERVER_URL: ${VITE_SERVER_URL:-}
     restart: unless-stopped
     init: true
+    # HTTP_BIND 留空时同时监听 IPv4 与 IPv6；设为 0.0.0.0 则只有 IPv4
     ports:
-      - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-8787}:8787'
+      - '${HTTP_BIND:+${HTTP_BIND}:}${HTTP_PORT:-8787}:8787'
     environment:
       TURN_TIMEOUT_MS: ${TURN_TIMEOUT_MS:-30000}
       AI_PROXY: ${AI_PROXY:-}

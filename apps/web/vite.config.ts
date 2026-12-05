@@ -1,5 +1,11 @@
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+
+/** 页脚显示的版本号，随 package.json 走 */
+const { version } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 const serverPort = Number(process.env.PARK_SERVER_PORT) || 8787;
 
@@ -11,6 +17,7 @@ const isolation = {
 
 export default defineConfig({
   plugins: [react()],
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
   preview: { headers: isolation },
   worker: { format: 'es' },
   server: {

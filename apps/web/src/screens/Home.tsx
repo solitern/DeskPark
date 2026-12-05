@@ -250,7 +250,7 @@ export function Home() {
       ))}
 
       <footer className="home__foot">
-        <span>闲亭 DeskPark · v0.2</span>
+        <span>闲亭 DeskPark · v{import.meta.env.VITE_APP_VERSION ?? '?'}</span>
         <a href={REPO_URL} target="_blank" rel="noreferrer">
           <Code2 size={14} /> 源码
         </a>
