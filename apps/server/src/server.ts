@@ -28,6 +28,7 @@ const MIME: Record<string, string> = {
 
 export interface StartOptions {
   port: number;
+  /** 监听地址；留空同时监听 IPv4 与 IPv6 */
   host?: string;
   staticDir?: string | null;
   config?: Partial<ServerConfig>;
@@ -199,7 +200,8 @@ export function startServer(opts: StartOptions) {
   const sweeper = setInterval(() => hub.sweep(), 30_000);
 
   const ready = new Promise<number>((resolveReady) => {
-    http.listen(opts.port, opts.host ?? '0.0.0.0', () => {
+    // 不指定 host 时由 Node 监听 `::`（同时接受 IPv4 与 IPv6），系统不支持 IPv6 时自动退回 0.0.0.0
+    http.listen(opts.port, opts.host || undefined, () => {
       const addr = http.address();
       resolveReady(typeof addr === 'object' && addr ? addr.port : opts.port);
     });
