@@ -311,3 +311,49 @@
   text-align: center;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
 }
+
+/* 出牌记录（和聊天共用抽屉） */
+.play-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px 14px;
+  font-size: 13px;
+  color: var(--felt-ink);
+}
+.play-log__row {
+  display: flex;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.play-log__row b {
+  flex: none;
+  min-width: 4.5em;
+  font-weight: 600;
+  color: var(--felt-ink-2, var(--felt-ink));
+}
+.play-log__row.is-me {
+  background: rgba(242, 220, 166, 0.12);
+}
+.play-log__row.is-me b {
+  color: #f2dca6;
+}
+.play-log__sys {
+  align-self: center;
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--felt-ink-3);
+}
+.play-log__sys span {
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.chat[hidden] {
+  display: none;
+}

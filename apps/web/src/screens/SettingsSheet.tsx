@@ -10,8 +10,8 @@ import { CharacterSprite } from '../components/pixel/CharacterSprite';
 import { PixelAvatar } from '../components/pixel/PixelAvatar';
 import type { VirtualCharacter } from '../lib/characters';
 import { figureHeight, findCharacter, useCharacters } from '../lib/characters';
-import { profile, settings } from '../lib/store';
-import type { FeltTheme } from '../lib/store';
+import { BOT_PACES, profile, settings } from '../lib/store';
+import type { BotPace, FeltTheme } from '../lib/store';
 
 export const FELTS: { value: FeltTheme; label: string; color: string }[] = [
   { value: 'jade', label: '墨绿', color: '#2a6152' },
@@ -305,6 +305,16 @@ export function SettingsSheet({
       </Field>
       <Field label="记牌器" hint="斗地主中显示剩余的牌">
         <Switch checked={s.cardCounter} onChange={(v) => settings.set({ cardCounter: v })} />
+      </Field>
+      <Field
+        label="人机速度"
+        hint={`单人练习时电脑出牌前的等待：${BOT_PACES.find((p) => p.value === s.botPace)?.hint ?? ''}`}
+      >
+        <Segmented<BotPace>
+          value={s.botPace}
+          onChange={(v) => settings.set({ botPace: v })}
+          options={BOT_PACES.map((p) => ({ value: p.value, label: p.label }))}
+        />
       </Field>
       <Field label="导师精算" hint="四川麻将导师在后台模拟几百局，修正出牌建议；手机较慢时可以关">
         <Switch checked={s.mjCoachMc} onChange={(v) => settings.set({ mjCoachMc: v })} />

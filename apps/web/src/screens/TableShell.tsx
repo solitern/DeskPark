@@ -14,8 +14,9 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ChatPanel } from '../components/Chat';
+import { PlayLog } from '../components/PlayLog';
 import { PixelAvatar } from '../components/pixel/PixelAvatar';
-import { Button, IconButton, Sheet, toast } from '../components/ui';
+import { Button, IconButton, Segmented, Sheet, toast } from '../components/ui';
 import { replyChat } from '../lib/ai/agent';
 import { aiEvents, aiSpeech } from '../lib/ai/events';
 import { aiReady } from '../lib/ai/settings';
@@ -59,6 +60,9 @@ export function TableShell({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  // 聊天抽屉里的两个标签：聊天 / 出牌记录（玩法支持记录时才有）
+  const [drawerTab, setDrawerTab] = useState<'chat' | 'log'>('chat');
+  const showLog = drawerTab === 'log' && ctl.log !== null;
   const net = useOnline();
   const online_ = ctl.mode === 'online';
   // 人机局：聊天只在本地记录；被 AI 接管的电脑会偶尔发言，也会回应玩家
@@ -129,8 +133,8 @@ export function TableShell({
   const lastChatId = chatMessages.at(-1)?.id ?? 0;
   const [seenChat, setSeenChat] = useState(lastChatId);
   useEffect(() => {
-    if (chatOpen) setSeenChat(lastChatId);
-  }, [chatOpen, lastChatId]);
+    if (chatOpen && !showLog) setSeenChat(lastChatId);
+  }, [chatOpen, showLog, lastChatId]);
   const incoming = chatMessages.filter(
     (m) => m.kind === 'user' && m.id > seenChat && m.playerId !== myChatId,
   );
@@ -175,7 +179,11 @@ export function TableShell({
         </div>
         <div className="table__top-right">
           {(online_ || ctl.seat !== null) && (
-            <IconButton label="聊天" onClick={() => setChatOpen((x) => !x)} active={chatOpen}>
+            <IconButton
+              label={ctl.log ? '聊天与出牌记录' : '聊天'}
+              onClick={() => setChatOpen((x) => !x)}
+              active={chatOpen}
+            >
               <MessageCircle size={19} />
               {!chatOpen && incoming.length > 0 && (
                 <span className="badge num">{incoming.length > 9 ? '9+' : incoming.length}</span>
@@ -261,17 +269,30 @@ export function TableShell({
         </div>
       )}
       {chatOpen && (
-        <aside className="chat-drawer" aria-label="房间聊天">
+        <aside className="chat-drawer" aria-label={showLog ? '出牌记录' : '房间聊天'}>
           <div className="chat-drawer__head">
-            <span>
-              {online_ ? '房间聊天' : '聊天'}
-              <small>{online_ ? net.room?.code : '人机局'}</small>
-            </span>
+            {ctl.log ? (
+              <Segmented<'chat' | 'log'>
+                value={drawerTab}
+                onChange={setDrawerTab}
+                options={[
+                  { value: 'chat', label: '聊天' },
+                  { value: 'log', label: '出牌记录' },
+                ]}
+              />
+            ) : (
+              <span>
+                {online_ ? '房间聊天' : '聊天'}
+                <small>{online_ ? net.room?.code : '人机局'}</small>
+              </span>
+            )}
             <IconButton label="收起" onClick={() => setChatOpen(false)}>
               <ChevronLeft size={18} style={{ rotate: '180deg' }} />
             </IconButton>
           </div>
+          {showLog && <PlayLog lines={ctl.log ?? []} players={ctl.players} />}
           <ChatPanel
+            hidden={showLog}
             tone="felt"
             messages={chatMessages}
             myId={myChatId}

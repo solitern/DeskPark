@@ -41,6 +41,7 @@ export function ChatPanel({
   tone = 'paper',
   autoFocus,
   placeholder = '说点什么…',
+  hidden,
 }: {
   messages: ChatMessage[];
   myId: string | null;
@@ -48,6 +49,8 @@ export function ChatPanel({
   tone?: 'paper' | 'felt';
   autoFocus?: boolean;
   placeholder?: string;
+  /** 隐藏但保留草稿（例如切到出牌记录标签时） */
+  hidden?: boolean;
 }) {
   const [draft, setDraft] = useState('');
   const [quick, setQuick] = useState(false);
@@ -73,7 +76,7 @@ export function ChatPanel({
   };
 
   return (
-    <div className={`chat tone-${tone}`}>
+    <div className={`chat tone-${tone}`} hidden={hidden}>
       <div className="chat__list" ref={listRef} aria-live="polite">
         {messages.length === 0 && <div className="chat__empty">还没有人说话，打个招呼吧</div>}
         {messages.map((m) => (
