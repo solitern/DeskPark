@@ -75,14 +75,15 @@ location / {
 
 ## 四、日常运维
 
-| 操作                  | 命令                                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| 更新到最新版          | `docker compose pull && docker compose up -d`                                             |
-| 固定 / 回滚到某个版本 | `.env` 中设置 `DESKPARK_IMAGE=ghcr.io/solitern/deskpark:0.3.0`，再 `docker compose up -d` |
-| 查看日志              | `docker compose logs -f deskpark`                                                         |
-| 查看状态与健康检查    | `docker compose ps`、`curl localhost:8787/healthz`                                        |
-| 停止                  | `docker compose down`                                                                     |
-| 清理旧镜像            | `docker image prune -f`                                                                   |
+| 操作                  | 命令                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| 更新到最新版          | `docker compose pull && docker compose up -d`（日志不受影响）                                   |
+| 固定 / 回滚到某个版本 | `.env` 中设置 `DESKPARK_IMAGE=ghcr.io/solitern/deskpark:0.3.0`，再 `docker compose up -d`       |
+| 查看日志              | `docker compose logs -f deskpark`（本次运行）、`journalctl CONTAINER_TAG=deskpark -f`（含历史） |
+| 按月归档日志          | `./deploy/archive-logs.sh`（默认归档上个月，详见下文）                                          |
+| 查看状态与健康检查    | `docker compose ps`、`curl localhost:8787/healthz`                                              |
+| 停止                  | `docker compose down`                                                                           |
+| 清理旧镜像            | `docker image prune -f`                                                                         |
 
 启用了 HTTPS 叠加配置时，以上命令都要带上两个 `-f` 参数，例如：
 
@@ -90,6 +91,40 @@ location / {
 docker compose -f docker-compose.yml -f deploy/docker-compose.https.yml pull
 docker compose -f docker-compose.yml -f deploy/docker-compose.https.yml up -d
 ```
+
+### 日志保留
+
+日志统一交给宿主机的 **journald**（`docker-compose.yml` 里 `logging.driver: journald`），
+因此它和容器解耦：`docker compose down`、`up -d`、换镜像重建容器都不会丢日志，更新代码时不需要任何额外操作。
+
+```bash
+docker compose logs -f                      # 只看当前这次运行（docker 侧的视图）
+journalctl CONTAINER_TAG=deskpark -f        # 含历史，跨容器重建
+journalctl CONTAINER_TAG=deskpark --since today
+```
+
+按月管理：`logs/` 下每个月一个文件，由脚本从 journald 导出。
+
+```bash
+./deploy/archive-logs.sh            # 归档上个月 → logs/deskpark-2026-11.log
+./deploy/archive-logs.sh 2026-11    # 归档指定月份
+./deploy/archive-logs.sh --all      # 最近 24 个月全部重新导出
+```
+
+重复执行是安全的（整月重写）；超过 `KEEP_MONTHS`（默认 24）个月的月度文件会被自动删除。
+建议每月 1 号自动跑一次，加一条 root 的定时任务即可：
+
+```bash
+crontab -e
+# 每月 1 号 00:05 归档上个月
+5 0 1 * * cd /root/workspace/DeskPark && ./deploy/archive-logs.sh >> logs/archive.log 2>&1
+```
+
+`logs/` 已被 `.gitignore` 忽略。journald 自身的容量上限默认为磁盘的 10%（本机约 4G），
+需要长期保留更多历史时，可在 `/etc/systemd/journald.conf` 设置 `SystemMaxUse=1G` 并 `sudo systemctl restart systemd-journald`。
+
+从 `json-file` 迁移过来的那次重启，旧容器里的日志已另存为 `logs/deskpark-*-pre-journald.log`；
+月度导出只覆盖 journald 里的内容。
 
 ## 五、国内网络
 

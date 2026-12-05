@@ -25,8 +25,11 @@ services:
       AI_PROXY: ${AI_PROXY:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
       MAX_CONN_PER_IP: ${MAX_CONN_PER_IP:-20}
+    # 日志交给宿主机的 journald：不随容器重建而丢失（json-file 会）。
+    # 查看： docker compose logs -f        （只看当前这次运行）
+    #        journalctl CONTAINER_TAG=deskpark -f（含历史，可按月查询）
+    # 按月归档：./deploy/archive-logs.sh（建议每月 1 号由 cron 跑一次）
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: 10m
-        max-file: '3'
+        tag: deskpark
