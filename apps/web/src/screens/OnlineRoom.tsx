@@ -7,8 +7,9 @@ import { Button, IconButton, Sheet, toast } from '../components/ui';
 import { getGameUI } from '../games';
 import { useOnlineController } from '../lib/controller';
 import { online, useOnline } from '../lib/online';
-import { copyText } from '../lib/platform';
+import { copyText, isNative } from '../lib/platform';
 import { inviteText, navigate } from '../lib/router';
+import { appServer } from '../lib/server';
 import { profile } from '../lib/store';
 import { OptionsForm, PlayerCountField } from './SetupSheet';
 import { TableShell } from './TableShell';
@@ -34,7 +35,15 @@ export function OnlineRoom({ code }: { code: string }) {
   if (!room) {
     return (
       <div className="room-state">
-        {notFound ? (
+        {net.outdated ? (
+          <>
+            <h2>App 和服务器的版本不一致</h2>
+            <p>请安装最新版 App；如果已经是最新版，请让服务器的主人更新服务器。</p>
+            <Button variant="primary" onClick={() => navigate('/')}>
+              返回大厅
+            </Button>
+          </>
+        ) : notFound ? (
           <>
             <h2>房间 {code} 不存在</h2>
             <p>可能已经解散，或房间号输入有误。</p>
@@ -47,7 +56,9 @@ export function OnlineRoom({ code }: { code: string }) {
             <div className="spinner" />
             <p>
               {net.status === 'offline'
-                ? '无法连接服务器'
+                ? isNative
+                  ? `无法连接服务器 ${appServer()?.label ?? '（还没有填地址）'}`
+                  : '无法连接服务器'
                 : creating
                   ? '正在创建房间…'
                   : `正在进入房间 ${code}…`}

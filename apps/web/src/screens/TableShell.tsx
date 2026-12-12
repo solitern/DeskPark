@@ -21,8 +21,10 @@ import { replyChat } from '../lib/ai/agent';
 import { aiEvents, aiSpeech } from '../lib/ai/events';
 import { aiReady } from '../lib/ai/settings';
 import { characterName } from '../lib/ai/turn';
+import { useBackHandler } from '../lib/back';
 import type { GameController } from '../lib/controller';
 import { online, useOnline } from '../lib/online';
+import { native } from '../lib/platform';
 import { playSound } from '../lib/sound';
 import { settings } from '../lib/store';
 import { SettingsSheet } from './SettingsSheet';
@@ -161,6 +163,23 @@ export function TableShell({
     if (ctl.mode === 'online' && !ctl.over) setConfirmLeave(true);
     else ctl.leave();
   };
+
+  // App：牌桌全屏；返回键先收起打开的面板。手势返回容易误触，单人局要连按两次才离开
+  useEffect(() => {
+    native((m) => m.setImmersive(true));
+    return () => native((m) => m.setImmersive(false));
+  }, []);
+  const lastBack = useRef(0);
+  useBackHandler(true, () => {
+    if (emoteOpen) setEmoteOpen(false);
+    else if (chatOpen) setChatOpen(false);
+    else if (online_ && !ctl.over) onBack();
+    else if (Date.now() - lastBack.current < 2400) onBack();
+    else {
+      lastBack.current = Date.now();
+      toast('再按一次返回大厅');
+    }
+  });
 
   const offline = ctl.mode === 'online' && net.status !== 'open';
   const emotes = ctl.mode === 'online' ? net.emotes.filter((e) => Date.now() - e.at < 3500) : [];

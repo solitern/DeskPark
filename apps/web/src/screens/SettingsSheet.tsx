@@ -10,8 +10,11 @@ import { CharacterSprite } from '../components/pixel/CharacterSprite';
 import { PixelAvatar } from '../components/pixel/PixelAvatar';
 import type { VirtualCharacter } from '../lib/characters';
 import { figureHeight, findCharacter, useCharacters } from '../lib/characters';
+import { isNative } from '../lib/platform';
+import { appServer, serverStore } from '../lib/server';
 import { BOT_PACES, profile, settings } from '../lib/store';
 import type { BotPace, FeltTheme } from '../lib/store';
+import { ServerSheet } from './ServerSheet';
 
 export const FELTS: { value: FeltTheme; label: string; color: string }[] = [
   { value: 'jade', label: '墨绿', color: '#2a6152' },
@@ -243,7 +246,11 @@ function AiSection() {
       <div className="ai-row">
         <span>
           经服务器转发
-          <small>浏览器直连被跨域拦截时开启（需要部署了闲亭服务器）</small>
+          <small>
+            {isNative && !appServer()?.secure
+              ? '不建议开启：你的联机服务器没有加密，API Key 会明文传输'
+              : '浏览器直连被跨域拦截时开启（需要部署了闲亭服务器）'}
+          </small>
         </span>
         <Switch checked={a.proxy} onChange={(proxy) => aiSettings.set({ proxy })} />
       </div>
@@ -269,6 +276,9 @@ export function SettingsSheet({
 }) {
   const s = settings.use();
   const hasFigures = useCharacters().length > 0;
+  serverStore.use();
+  const [serverOpen, setServerOpen] = useState(false);
+  if (open && serverOpen) return <ServerSheet onClose={() => setServerOpen(false)} />;
   return (
     <Sheet open={open} onClose={onClose} title={showProfile ? '设置' : '外观'}>
       {showProfile && (
@@ -277,6 +287,13 @@ export function SettingsSheet({
             <NameEditor />
           </Field>
           <AvatarSection />
+          {isNative && (
+            <Field label="联机服务器" hint={appServer()?.label ?? '还没有填写，只能单人玩'}>
+              <Button size="sm" onClick={() => setServerOpen(true)}>
+                {appServer() ? '更改' : '填写'}
+              </Button>
+            </Field>
+          )}
         </>
       )}
       <AiSection />

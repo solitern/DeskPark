@@ -1,4 +1,4 @@
-import { serverUrl } from '../platform';
+import { serverUrl } from '../server';
 import { effectiveAi } from './settings';
 
 export interface CompleteRequest {
@@ -9,7 +9,9 @@ export interface CompleteRequest {
 
 /** 本站服务器的 AI 转发入口（与联机服务器同源） */
 function proxyBase(kind: 'anthropic' | 'openai'): string {
-  const ws = new URL(serverUrl(), location.href);
+  const url = serverUrl();
+  if (!url) throw new AiError('还没有填联机服务器地址，不能经服务器转发');
+  const ws = new URL(url, location.href);
   ws.protocol = ws.protocol === 'wss:' ? 'https:' : 'http:';
   return `${ws.origin}/api/ai-proxy/${kind}`;
 }

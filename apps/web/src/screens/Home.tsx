@@ -1,7 +1,7 @@
 import type { AnyGame, GameCategory } from '@park/engine';
 import { getGame } from '@park/engine';
 import { normalizeRoomCode } from '@park/protocol';
-import { ArrowRight, Code2, Play, Settings2, Users } from 'lucide-react';
+import { ArrowRight, Code2, Play, Server, Settings2, Users } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { PlayingCard } from '../components/PlayingCard';
@@ -13,9 +13,12 @@ import type { GameUI } from '../games';
 import { GAME_UIS } from '../games';
 import { clearSavedLocal, loadSavedLocal } from '../lib/controller';
 import { online, useOnline } from '../lib/online';
+import { isNative } from '../lib/platform';
 import { navigate } from '../lib/router';
+import { appServer, serverStore } from '../lib/server';
 import { profile } from '../lib/store';
 import { markFreshStart } from './LocalGame';
+import { ServerSheet } from './ServerSheet';
 import { SettingsSheet } from './SettingsSheet';
 import { SetupSheet } from './SetupSheet';
 import './home.css';
@@ -122,9 +125,18 @@ export function Home() {
   );
   const resumeDef = resume ? getGame(resume) : null;
 
+  // App：联机前要先填服务器地址，填好后接着做刚才想做的事
+  serverStore.use();
+  const server = isNative ? appServer() : null;
+  const [askServer, setAskServer] = useState<{ then?: () => void } | null>(null);
+  const withServer = (then: () => void) => {
+    if (isNative && !server) setAskServer({ then });
+    else then();
+  };
+
   const join = () => {
     const c = normalizeRoomCode(code);
-    if (c.length === 4) navigate(`/room/${c}`);
+    if (c.length === 4) withServer(() => navigate(`/room/${c}`));
   };
 
   const groups = CATEGORIES.map((c) => ({
@@ -136,7 +148,11 @@ export function Home() {
       key={ui.id}
       ui={ui}
       def={getGame(ui.id)!}
-      onPick={(mode) => setSetup({ gameId: ui.id, mode })}
+      onPick={(mode) => {
+        const start = () => setSetup({ gameId: ui.id, mode });
+        if (mode === 'online') withServer(start);
+        else start();
+      }}
     />
   );
 
@@ -167,7 +183,10 @@ export function Home() {
           <br />
           来一局。
         </h1>
-        <p>扑克、麻将与更多桌面游戏。打开网页即玩，无需下载。</p>
+        <p>
+          扑克、麻将与更多桌面游戏。
+          {isNative ? '单人不用联网，联机填好服务器地址就行。' : '打开网页即玩，无需下载。'}
+        </p>
         <form
           className="join"
           onSubmit={(e) => {
@@ -187,6 +206,12 @@ export function Home() {
             加入 <ArrowRight size={15} />
           </Button>
         </form>
+        {isNative && (
+          <button type="button" className="server-chip" onClick={() => setAskServer({})}>
+            <Server size={14} />
+            {server ? `服务器 ${server.label}` : '还没填联机服务器，点这里填写'}
+          </button>
+        )}
       </section>
 
       {net.room && (
@@ -274,6 +299,7 @@ export function Home() {
           }}
         />
       )}
+      {askServer && <ServerSheet onClose={() => setAskServer(null)} onSaved={askServer.then} />}
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} showProfile />
     </div>
   );

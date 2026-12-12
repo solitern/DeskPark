@@ -1,0 +1,193 @@
+/**
+ * 安卓 App 冒烟测试：在已启动的模拟器 / 真机上安装 APK，通过 WebView 调试接口实际操作一遍。
+ * 用法：npm run build && node apps/web/scripts/app-smoke.mjs <apk> [截图目录]
+ * 需要 adb，以及 debug 版 APK（只有 debug 版开放 WebView 调试）。
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const [apk, shots = 'smoke'] = process.argv.slice(2);
+const APP = 'io.github.solitern.deskpark';
+// 模拟器里 10.0.2.2 就是运行模拟器的这台电脑
+const SERVER = process.env.SMOKE_SERVER ?? '10.0.2.2:8787';
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+mkdirSync(shots, { recursive: true });
+
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 << 20 });
+const sh = (...args) =>
+  adb('shell', ...args)
+    .toString()
+    .trim();
+
+async function until(what, fn, ms = 30_000) {
+  const end = Date.now() + ms;
+  let last;
+  for (;;) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch (e) {
+      last = e;
+    }
+    if (Date.now() > end) throw new Error(`超时：${what}${last ? `（${last.message}）` : ''}`);
+    await sleep(400);
+  }
+}
+
+/** 连上 App 里的 WebView，返回执行脚本的函数 */
+async function attach() {
+  const pid = await until('App 进程', () => sh('pidof', APP));
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+  const page = await until('WebView 页面', async () => {
+    const list = await (await fetch('http://127.0.0.1:9333/json')).json();
+    return list.find((p) => p.type === 'page' && p.url.startsWith('http://localhost'));
+  });
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((res, rej) => {
+    ws.onopen = res;
+    ws.onerror = () => rej(new Error('调试接口连接失败'));
+  });
+  let id = 0;
+  const waiting = new Map();
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    waiting.get(m.id)?.(m);
+    waiting.delete(m.id);
+  };
+  return async (expression) => {
+    const m = await new Promise((res) => {
+      waiting.set(++id, res);
+      ws.send(
+        JSON.stringify({
+          id,
+          method: 'Runtime.evaluate',
+          params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+        }),
+      );
+    });
+    if (m.result?.exceptionDetails)
+      throw new Error(m.result.exceptionDetails.exception?.description ?? '脚本出错');
+    return m.result?.result?.value;
+  };
+}
+
+const shot = (name) => writeFileSync(`${shots}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+const step = (s) => console.log(`✓ ${s}`);
+
+const server = spawn('node', ['apps/server/dist/main.js'], {
+  cwd: root,
+  env: { ...process.env, PORT: '8787' },
+  stdio: 'inherit',
+});
+
+try {
+  adb('install', '-r', apk);
+  sh('pm', 'clear', APP);
+  sh('logcat', '-c');
+  sh('am', 'start', '-n', `${APP}/.MainActivity`);
+  const js = await attach();
+  const text = () => js('document.body.innerText');
+  const click = (label, scope = 'document') =>
+    until(`按钮「${label}」`, () =>
+      js(`(() => {
+        const b = [...${scope}.querySelectorAll('button')].find(
+          (x) => !x.disabled && (x.innerText.trim() === ${JSON.stringify(label)} || x.ariaLabel === ${JSON.stringify(label)}));
+        b?.click();
+        return !!b;
+      })()`),
+    );
+  const see = (re, ms) => until(`出现 ${re}`, async () => re.test(await text()), ms);
+  const hash = () => js('location.hash');
+  const back = () => sh('input', 'keyevent', 'KEYCODE_BACK');
+  const tile = (name) =>
+    `[...document.querySelectorAll('.gtile')].find((x) => x.querySelector('h3').innerText === ${JSON.stringify(name)})`;
+
+  await see(/还没填联机服务器/, 60_000);
+  await sleep(1500);
+  shot('1-home');
+  step('打开 App，识别为安卓版');
+
+  // 单人：四川麻将能开局，牌桌全屏，返回键要按两次
+  await click('单人', tile('四川麻将'));
+  await click('开始游戏');
+  await until('手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
+  await sleep(1500);
+  shot('2-local-portrait');
+  step('单人四川麻将开局');
+  back();
+  await see(/再按一次返回大厅/);
+  if (!/play/.test(await hash())) throw new Error('按一次返回就离开了牌桌');
+  back();
+  await until('回到大厅', async () => !/play/.test(await hash()));
+  step('牌桌里连按两次返回键回到大厅');
+
+  // 联机：没填服务器时先要求填写；填错有提示；填对后接着建房
+  await click('联机', tile('四川麻将'));
+  await see(/连接并保存/);
+  const fill = (value) =>
+    js(`(() => {
+      const el = document.querySelector('.server-form input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  await fill('10.0.2.2:9');
+  await click('连接并保存');
+  await see(/连不上|连接超时/);
+  shot('3-server-error');
+  step('服务器地址填错时有提示');
+  await fill(SERVER);
+  await click('连接并保存');
+  await click('创建房间');
+  await until('进入房间', async () => /^#\/room\/[0-9A-Z]{4}$/.test(await hash()));
+  await see(/等待开局/);
+  await sleep(800);
+  shot('4-room');
+  step(`连上 ${SERVER} 并创建房间`);
+
+  await click('开始对局');
+  await until('联机手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
+  sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
+  sh('settings', 'put', 'system', 'user_rotation', '1');
+  await until('横屏', () => js('innerWidth > innerHeight'));
+  await sleep(1500);
+  shot('5-online-landscape');
+  step('联机开局，横屏正常');
+  back();
+  await see(/离开对局？/);
+  back();
+  await until('关闭确认框', async () => !/离开对局？/.test(await text()));
+  step('联机对局按返回键先确认，再按关闭确认框');
+
+  // 重启后地址还在
+  sh('am', 'force-stop', APP);
+  sh('settings', 'put', 'system', 'user_rotation', '0');
+  sh('am', 'start', '-n', `${APP}/.MainActivity`);
+  const js2 = await attach();
+  await until('记住服务器地址', async () =>
+    (await js2('document.body.innerText')).includes(`服务器 ${SERVER}`),
+  );
+  step('重启后仍记得服务器地址');
+
+  // 大厅按返回：退到后台
+  back();
+  await until(
+    '退到后台',
+    () => !sh('dumpsys', 'activity', 'activities').match(/ResumedActivity.*deskpark/),
+  );
+  if (!sh('pidof', APP)) throw new Error('App 被结束了');
+  step('大厅里按返回键退到后台');
+} catch (e) {
+  try {
+    shot('failure');
+    writeFileSync(`${shots}/logcat.txt`, adb('logcat', '-d'));
+  } catch {
+    /* 模拟器已经不在了 */
+  }
+  console.error(`✗ ${e.message}`);
+  process.exitCode = 1;
+} finally {
+  server.kill();
+}
+process.exit();

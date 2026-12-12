@@ -12,3 +12,4 @@ docs/screenshots
 .env
 .env.*
 !.env.example
+apps/web/android

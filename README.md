@@ -25,7 +25,7 @@
 - **服务端权威**：联机时规则在服务器运行，每个座位只收到自己能看到的信息，杜绝作弊；断线重连自动恢复座位，离线/超时自动托管。
 - **可扩展玩法**：所有玩法都实现同一个 `GameDefinition` 插件接口，附带示例玩法「比大小」与 [新增玩法指南](docs/ADDING_A_GAME.md)。
 - **简洁优雅的界面**：统一的设计令牌、自绘矢量花色与卡面、四种桌布、四色牌、深色模式、细腻的动效与合成音效；桌面与横/竖屏手机自适应。
-- **为 App 而设计**：规则引擎纯 TypeScript、无 DOM 依赖；平台相关能力集中在一个适配层，见 [App 移植方案](docs/PORTING.md)。
+- **为 App 而设计**：规则引擎纯 TypeScript、无 DOM 依赖；平台相关能力集中在一个适配层；已有安卓版（Capacitor），见 [App 移植方案](docs/PORTING.md)。
 
 <table>
   <tr>
@@ -96,7 +96,7 @@ docs/          架构、设计、玩法扩展、App 移植、路线图
 - [架构说明](docs/ARCHITECTURE.md) —— 分层、数据流、信息隐藏、联机协议
 - [新增 / 自定义玩法](docs/ADDING_A_GAME.md) —— 以「比大小」为例的完整步骤
 - [设计规范](docs/DESIGN.md) —— 设计原则、色彩、字体、卡面、动效
-- [App 移植方案](docs/PORTING.md) —— Capacitor 快速上架与 React Native 原生化路线
+- [App 移植方案](docs/PORTING.md) —— 安卓 App 的打包与差异、React Native 原生化路线
 - [路线图](docs/ROADMAP.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)
 
 ## 许可

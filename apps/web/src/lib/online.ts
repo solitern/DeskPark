@@ -7,7 +7,8 @@ import type {
 } from '@park/protocol';
 import { CHAT_HISTORY, PROTOCOL_VERSION } from '@park/protocol';
 import { useSyncExternalStore } from 'react';
-import { serverUrl } from './platform';
+import { isNative } from './platform';
+import { serverUrl } from './server';
 import { profile } from './store';
 
 export type OnlineStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'offline';
@@ -35,6 +36,8 @@ export interface OnlineState {
   chat: ChatMessage[];
   /** 当前对局的出牌记录（本地累积：加入时补发一段，之后每步追加） */
   log: PlayLogLine[];
+  /** App 与服务器的协议版本不一致：已断开，需要更新其中一方 */
+  outdated: boolean;
 }
 
 /** 本地最多保留的出牌记录条数 */
@@ -51,6 +54,7 @@ const initial: OnlineState = {
   emotes: [],
   chat: [],
   log: [],
+  outdated: false,
 };
 
 /** 联机客户端：自动重连（指数退避）、离线消息排队、状态可订阅。 */
@@ -87,10 +91,17 @@ class OnlineClient {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
-    this.patch({ status: this.retry > 0 ? 'reconnecting' : 'connecting' });
+    const url = serverUrl();
+    if (!url) {
+      // App 里还没填服务器地址
+      this.wanted = false;
+      this.patch({ status: 'offline' });
+      return;
+    }
+    this.patch({ status: this.retry > 0 ? 'reconnecting' : 'connecting', outdated: false });
     let ws: WebSocket;
     try {
-      ws = new WebSocket(serverUrl());
+      ws = new WebSocket(url);
     } catch {
       this.scheduleReconnect();
       return;
@@ -125,13 +136,19 @@ class OnlineClient {
       }
     };
     ws.onclose = () => {
-      if (this.pingTimer) clearInterval(this.pingTimer);
-      this.pingTimer = null;
-      if (this.ws === ws) this.ws = null;
+      // 已经换了连接（例如刚改了服务器地址）：旧连接迟到的关闭事件不能影响新连接
+      if (this.ws !== ws) return;
+      this.stopPing();
+      this.ws = null;
       if (this.wanted) this.scheduleReconnect();
       else this.patch({ status: 'idle' });
     };
     ws.onerror = () => ws.close();
+  }
+
+  private stopPing() {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
   }
 
   private scheduleReconnect() {
@@ -150,6 +167,11 @@ class OnlineClient {
     this.connect();
   }
 
+  /** App 从后台回来：连接断了就马上重连 */
+  wake(): void {
+    if (this.wanted && this.ws?.readyState !== WebSocket.OPEN) this.reconnectNow();
+  }
+
   send(msg: ClientMessage): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
@@ -164,9 +186,13 @@ class OnlineClient {
   disconnect(): void {
     this.wanted = false;
     this.queue = [];
+    this.retry = 0;
     if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.ws?.close();
+    this.retryTimer = null;
+    this.stopPing();
+    const ws = this.ws;
     this.ws = null;
+    ws?.close();
     this.patch({ ...initial });
   }
 
@@ -223,6 +249,12 @@ class OnlineClient {
         this.patch({ room: null, you: null, game: null, chat: [], log: [] });
         break;
       case 'error':
+        // 网页刷新就是新版；App 要重新安装，继续玩只会出错，直接断开并说明
+        if (m.code === 'version' && isNative) {
+          this.disconnect();
+          this.patch({ outdated: true });
+          break;
+        }
         this.patch({ error: { message: m.message, code: m.code, at: Date.now() } });
         if (m.code === 'no-room' && this.state.room) {
           this.patch({ room: null, you: null, game: null, chat: [], log: [] });

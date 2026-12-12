@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { ToastHost, toast } from './components/ui';
 import { useOnline } from './lib/online';
+import { native } from './lib/platform';
 import { useRoute } from './lib/router';
 import { settings } from './lib/store';
 import { Home } from './screens/Home';
@@ -20,6 +21,7 @@ function useThemeSync() {
       document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', dark ? '#121314' : '#f4f1ea');
+      native((m) => m.setDark(dark));
     };
     apply();
     media.addEventListener('change', apply);

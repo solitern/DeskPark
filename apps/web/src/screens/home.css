@@ -106,6 +106,25 @@
   text-transform: none;
 }
 
+.server-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.server-form {
+  display: grid;
+  gap: 10px;
+}
+.server-form__error {
+  font-size: 13px;
+  color: var(--danger);
+}
+
 .resume {
   display: flex;
   align-items: center;
