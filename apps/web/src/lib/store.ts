@@ -38,8 +38,8 @@ export const BOT_PACES: {
   { value: 'slow', label: '慢', hint: '每步随机等 2–3.5 秒', ms: [2000, 3500] },
   { value: 'slower', label: '很慢', hint: '每步随机等 3–5 秒', ms: [3000, 5000] },
 ];
-/** App 的屏幕方向：默认锁定横屏 */
-export type Orientation = 'landscape' | 'auto';
+/** App 的屏幕方向：table 为大厅和房间竖屏、牌桌横屏，auto 为跟随手机 */
+export type Orientation = 'table' | 'auto';
 export type ColorTheme = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -73,7 +73,7 @@ export const settings = createStore<Settings>('park.settings', {
   mjCoach: false,
   mjCoachMc: true,
   botPace: 'standard',
-  orientation: 'landscape',
+  orientation: 'table',
 });
 
 /** 当前设置下电脑每一步的等待范围（毫秒）；标准速度返回 null，交给玩法自己决定 */

@@ -88,7 +88,7 @@ try {
   sh('pm', 'clear', APP);
   // 第一次全屏时系统会弹出提示并吃掉返回键，这里当作已经看过
   sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
-  // 手机本身竖着拿、关掉自动旋转，App 仍应是横屏；打开软键盘以便检查输入框
+  // 手机本身竖着拿、关掉自动旋转，进牌桌时仍应转成横屏；打开软键盘以便检查输入框
   sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
   sh('settings', 'put', 'system', 'user_rotation', '0');
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
@@ -107,6 +107,8 @@ try {
     );
   const see = (re, ms) => until(`出现 ${re}`, async () => re.test(await text()), ms);
   const hash = () => js('location.hash');
+  const landscape = (what) => until(`${what}横屏`, () => js('innerWidth > innerHeight'));
+  const portrait = (what) => until(`${what}竖屏`, () => js('innerWidth < innerHeight'));
   const back = () => sh('input', 'keyevent', 'KEYCODE_BACK');
   const tile = (name) =>
     `[...document.querySelectorAll('.gtile')].find((x) => x.querySelector('h3').innerText === ${JSON.stringify(name)})`;
@@ -119,23 +121,24 @@ try {
   };
 
   await see(/还没填联机服务器/, 60_000);
+  await portrait('大厅');
   await shot('1-home');
   step('打开 App，识别为安卓版');
-  await until('默认横屏', () => js('innerWidth > innerHeight'));
-  step('手机竖着拿时也是横屏');
 
   // 单人：四川麻将能开局，牌桌全屏，返回键要按两次
   await click('单人', tile('四川麻将'));
   await click('开始游戏');
   await until('手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
+  await landscape('牌桌');
   await shot('2-local');
-  step('单人四川麻将开局');
+  step('单人四川麻将开局，牌桌转成横屏');
   back();
   await see(/再按一次返回大厅/);
   if (!/play/.test(await hash())) throw new Error('按一次返回就离开了牌桌');
   back();
   await until('回到大厅', async () => !/play/.test(await hash()));
-  step('牌桌里连按两次返回键回到大厅');
+  await portrait('回到大厅后');
+  step('牌桌里连按两次返回键回到大厅，转回竖屏');
 
   // 联机：没填服务器时先要求填写；填错有提示；填对后接着建房
   await click('联机', tile('四川麻将'));
@@ -146,7 +149,7 @@ try {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-  // 横屏时键盘占掉大半屏幕，输入框不能被挡住
+  // 弹出键盘后输入框不能被挡住
   await js(`document.querySelector('.server-form input').focus()`);
   await shot('3-keyboard');
   if (
@@ -166,13 +169,15 @@ try {
   await click('创建房间');
   await until('进入房间', async () => /^#\/room\/[0-9A-Z]{4}$/.test(await hash()));
   await see(/等待开局/);
+  await portrait('房间');
   await shot('5-room');
   step(`连上 ${SERVER} 并创建房间`);
 
   await click('开始对局');
   await until('联机手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
+  await landscape('联机牌桌');
   await shot('6-online');
-  step('联机开局');
+  step('联机开局，牌桌转成横屏');
   back();
   await see(/离开对局？/);
   back();
@@ -188,7 +193,7 @@ try {
   );
   step('重启后仍记得服务器地址');
 
-  // 屏幕方向可以改成跟随手机，再改回来
+  // 屏幕方向可以改成跟随手机：手机横过来大厅也横过来；改回来又是竖屏
   const press = (label) =>
     until(`按钮「${label}」`, () =>
       js2(`(() => {
@@ -200,9 +205,14 @@ try {
     );
   await press('设置');
   await press('跟随手机');
-  await until('变成竖屏', () => js2('innerWidth < innerHeight'));
-  await press('横屏');
-  await until('变回横屏', () => js2('innerWidth > innerHeight'));
+  await press('关闭');
+  sh('settings', 'put', 'system', 'user_rotation', '1');
+  await until('大厅跟着手机横过来', () => js2('innerWidth > innerHeight'));
+  await sleep(3000);
+  screencap('7-home-landscape');
+  await press('设置');
+  await press('牌桌横屏');
+  await until('大厅变回竖屏', () => js2('innerWidth < innerHeight'));
   await press('关闭');
   step('屏幕方向可以在设置里切换');
 

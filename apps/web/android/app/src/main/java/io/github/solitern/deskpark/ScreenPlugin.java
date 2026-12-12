@@ -27,12 +27,20 @@ public class ScreenPlugin extends Plugin {
         });
     }
 
-    /** landscape：锁定横屏，两个方向都行（与 AndroidManifest 里的默认值一致）；否则跟随手机 */
+    /** portrait：竖屏（与 AndroidManifest 里启动时的值一致）；landscape：横屏，两个方向都行；auto：跟随手机 */
     @PluginMethod
     public void setOrientation(PluginCall call) {
-        final int value = "landscape".equals(call.getString("orientation"))
-            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            : ActivityInfo.SCREEN_ORIENTATION_USER;
+        final int value;
+        switch (call.getString("orientation", "auto")) {
+            case "portrait":
+                value = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+                break;
+            case "landscape":
+                value = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+                break;
+            default:
+                value = ActivityInfo.SCREEN_ORIENTATION_USER;
+        }
         getActivity().runOnUiThread(() -> {
             getActivity().setRequestedOrientation(value);
             call.resolve();

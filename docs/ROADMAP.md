@@ -31,7 +31,7 @@
 
 - [x] Capacitor 封装 Android、应用图标与启动页（见 [PORTING](PORTING.md)）
 - [ ] iOS
-- [x] 默认横屏
+- [x] 牌桌自动横屏
 - [ ] 深链接进房
 
 ## v1.0 —— 自定义玩法

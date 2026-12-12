@@ -9,11 +9,12 @@ import type { Orientation } from './store';
 
 const Screen = registerPlugin<{
   setColor(o: { color: string }): Promise<void>;
-  setOrientation(o: { orientation: Orientation }): Promise<void>;
+  setOrientation(o: { orientation: 'portrait' | 'landscape' | 'auto' }): Promise<void>;
 }>('Screen');
 
 let dark = false;
 let immersive = false;
+let orientation: Orientation = 'table';
 
 export function initNative(): void {
   void App.addListener('backButton', () => {
@@ -45,14 +46,22 @@ export function setDark(on: boolean): void {
   void refreshBars();
 }
 
-/** 默认锁定横屏；选了跟随手机时由系统决定 */
-export function setOrientation(orientation: Orientation): void {
-  void Screen.setOrientation({ orientation });
+/** 默认大厅和房间竖屏、牌桌横屏；选了跟随手机时由系统决定 */
+function applyOrientation(): void {
+  void Screen.setOrientation({
+    orientation: orientation === 'auto' ? 'auto' : immersive ? 'landscape' : 'portrait',
+  });
 }
 
-/** 牌桌上隐藏状态栏和导航栏，多留些地方给牌；从屏幕边缘滑动可以临时叫出来 */
+export function setOrientation(value: Orientation): void {
+  orientation = value;
+  applyOrientation();
+}
+
+/** 进出牌桌：牌桌上转成横屏，隐藏状态栏和导航栏，多留些地方给牌；从屏幕边缘滑动可以临时叫出来 */
 export function setImmersive(on: boolean): void {
   immersive = on;
+  applyOrientation();
   void refreshBars();
   void (on ? SystemBars.hide() : SystemBars.show());
 }

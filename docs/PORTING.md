@@ -40,7 +40,7 @@ npm run android:build -w @park/web   # 产物在 apps/web/android/app/build/outp
 
 - **联机服务器**由玩家填写（`src/lib/server.ts`）：可以是 IP、域名或完整网址，先试连再保存。打包时设置 `VITE_SERVER_URL`（Actions 里用仓库变量 `APP_SERVER_URL`）可以预填一个。只填 IP 时走不加密的 `ws://`，所以清单里开了 `usesCleartextTraffic`，页面地址用 `http://localhost`。
 - **返回键**（`src/lib/back.ts`）：先关弹窗和抽屉，再离开牌桌（单人局要连按两次，联机局先确认），在大厅里则退到后台。
-- **默认横屏**：清单里锁定 `sensorLandscape`，玩家可以在设置里改成跟随手机（`ScreenPlugin.java`）。大厅、房间页和面板的横屏布局写在各自样式文件末尾的矮屏断点里，网页版在横屏手机上也一样。
+- **屏幕方向**：大厅和房间竖屏，进入牌桌转成横屏，离开再转回来（`native.ts` 的 `setImmersive` 与 `ScreenPlugin.java`）；玩家可以在设置里改成跟随手机。大厅、房间页和面板另有横屏布局，写在各自样式文件末尾的矮屏断点里，供跟随手机和网页版使用。
 - **牌桌全屏**、状态栏颜色、后台回来立即重连在 `src/lib/native.ts`，只有 App 会加载它。
 - **邀请**里的链接指向所连服务器的网页，没装 App 的人也能加入。
 

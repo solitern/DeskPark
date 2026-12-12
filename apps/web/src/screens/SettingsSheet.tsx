@@ -297,12 +297,12 @@ export function SettingsSheet({
         </>
       )}
       {isNative && (
-        <Field label="屏幕方向">
+        <Field label="屏幕方向" hint="牌桌横屏：大厅和房间竖屏，进入牌桌后转成横屏">
           <Segmented<Orientation>
             value={s.orientation}
             onChange={(v) => settings.set({ orientation: v })}
             options={[
-              { value: 'landscape', label: '横屏' },
+              { value: 'table', label: '牌桌横屏' },
               { value: 'auto', label: '跟随手机' },
             ]}
           />
