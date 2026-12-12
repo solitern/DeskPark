@@ -73,7 +73,8 @@ async function attach() {
   };
 }
 
-const shot = (name) => writeFileSync(`${shots}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+const screencap = (name) =>
+  writeFileSync(`${shots}/${name}.png`, adb('exec-out', 'screencap', '-p'));
 const step = (s) => console.log(`✓ ${s}`);
 
 const server = spawn('node', ['apps/server/dist/main.js'], {
@@ -85,6 +86,8 @@ const server = spawn('node', ['apps/server/dist/main.js'], {
 try {
   adb('install', '-r', apk);
   sh('pm', 'clear', APP);
+  // 第一次全屏时系统会弹出提示并吃掉返回键，这里当作已经看过
+  sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   sh('logcat', '-c');
   sh('am', 'start', '-n', `${APP}/.MainActivity`);
   const js = await attach();
@@ -104,17 +107,22 @@ try {
   const tile = (name) =>
     `[...document.querySelectorAll('.gtile')].find((x) => x.querySelector('h3').innerText === ${JSON.stringify(name)})`;
 
+  // 模拟器很慢：等页面真正画出来再截图
+  const shot = async (name) => {
+    await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    await sleep(3000);
+    screencap(name);
+  };
+
   await see(/还没填联机服务器/, 60_000);
-  await sleep(1500);
-  shot('1-home');
+  await shot('1-home');
   step('打开 App，识别为安卓版');
 
   // 单人：四川麻将能开局，牌桌全屏，返回键要按两次
   await click('单人', tile('四川麻将'));
   await click('开始游戏');
   await until('手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
-  await sleep(1500);
-  shot('2-local-portrait');
+  await shot('2-local-portrait');
   step('单人四川麻将开局');
   back();
   await see(/再按一次返回大厅/);
@@ -135,15 +143,14 @@ try {
   await fill('10.0.2.2:9');
   await click('连接并保存');
   await see(/连不上|连接超时/);
-  shot('3-server-error');
+  await shot('3-server-error');
   step('服务器地址填错时有提示');
   await fill(SERVER);
   await click('连接并保存');
   await click('创建房间');
   await until('进入房间', async () => /^#\/room\/[0-9A-Z]{4}$/.test(await hash()));
   await see(/等待开局/);
-  await sleep(800);
-  shot('4-room');
+  await shot('4-room');
   step(`连上 ${SERVER} 并创建房间`);
 
   await click('开始对局');
@@ -151,8 +158,7 @@ try {
   sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
   sh('settings', 'put', 'system', 'user_rotation', '1');
   await until('横屏', () => js('innerWidth > innerHeight'));
-  await sleep(1500);
-  shot('5-online-landscape');
+  await shot('5-online-landscape');
   step('联机开局，横屏正常');
   back();
   await see(/离开对局？/);
@@ -180,7 +186,7 @@ try {
   step('大厅里按返回键退到后台');
 } catch (e) {
   try {
-    shot('failure');
+    screencap('failure');
     writeFileSync(`${shots}/logcat.txt`, adb('logcat', '-d'));
   } catch {
     /* 模拟器已经不在了 */

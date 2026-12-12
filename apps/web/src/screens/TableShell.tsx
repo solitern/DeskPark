@@ -169,6 +169,7 @@ export function TableShell({
     native((m) => m.setImmersive(true));
     return () => native((m) => m.setImmersive(false));
   }, []);
+  useEffect(() => native((m) => void m.refreshBars()), [s.felt]);
   const lastBack = useRef(0);
   useBackHandler(true, () => {
     if (emoteOpen) setEmoteOpen(false);
