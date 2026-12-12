@@ -206,6 +206,9 @@ try {
   await press('设置');
   await press('跟随手机');
   await press('关闭');
+  // 开机后系统可能又打开了自动旋转，那样会按传感器（竖着）来，先确认关掉
+  console.log(`  自动旋转 = ${sh('settings', 'get', 'system', 'accelerometer_rotation')}`);
+  sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
   sh('settings', 'put', 'system', 'user_rotation', '1');
   await until('大厅跟着手机横过来', () => js2('innerWidth > innerHeight'));
   await sleep(3000);
@@ -228,6 +231,7 @@ try {
   try {
     screencap('failure');
     writeFileSync(`${shots}/logcat.txt`, adb('logcat', '-d'));
+    writeFileSync(`${shots}/window.txt`, adb('shell', 'dumpsys', 'window', 'displays'));
   } catch {
     /* 模拟器已经不在了 */
   }

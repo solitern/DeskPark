@@ -39,7 +39,7 @@ public class ScreenPlugin extends Plugin {
                 value = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
                 break;
             default:
-                value = ActivityInfo.SCREEN_ORIENTATION_USER;
+                value = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
         }
         getActivity().runOnUiThread(() -> {
             getActivity().setRequestedOrientation(value);
