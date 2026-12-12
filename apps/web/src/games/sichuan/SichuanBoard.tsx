@@ -104,9 +104,11 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
   const [rootRef, width] = useWidth<HTMLDivElement>();
   const actRef = useRef<HTMLDivElement>(null);
 
-  // 导师：需要时打开，随时可以关；只用自己看得到的信息
+  // 导师：需要时打开，随时可以关；只用自己看得到的信息。
+  // 有其他真人入座时，导师和同源的「推荐 / 提示」都不可用
+  const canCoach = ctl.coachAllowed && !spectator;
   const { mjCoach, mjCoachMc } = settings.use();
-  const coachOpen = mjCoach && !spectator;
+  const coachOpen = mjCoach && canCoach;
   const fast = useMemo(
     () => (coachOpen ? sc.coachSichuan(v) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,11 +260,9 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
       return;
     }
     if (L.discard.includes(t.id)) {
-      if (sel[0] === t.id) act({ type: 'discard', tile: t.id });
-      else {
-        setSel([t.id]);
-        playSound('select');
-      }
+      // 点一下选中，再点一下取消；出牌只走「出牌」按钮，避免误触
+      setSel((cur) => (cur.includes(t.id) ? [] : [t.id]));
+      playSound('select');
     } else if (hasQue && t.suit !== que && L.discard.length) {
       toast('手上有缺门，先打缺门的牌');
     }
@@ -276,11 +276,11 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
   };
 
   const queHint = useMemo(() => {
-    if (!L?.que) return null;
+    if (!L?.que || !canCoach) return null;
     const a = ctl.def.bot(v, me, new Rng(1)) as sc.ScAction;
     return a.type === 'que' ? a.suit : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctl.version, L?.que]);
+  }, [ctl.version, L?.que, canCoach]);
 
   const exchangeReady =
     sel.length === 3 && new Set(sel.map((id) => v.hand.find((t) => t.id === id)?.suit)).size === 1;
@@ -391,7 +391,7 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
             <b>{DIR_TEXT[v.exchangeDir]}</b>
           </span>
         )}
-        {!spectator && (
+        {canCoach && (
           <button
             type="button"
             className={`chip sc-coach-chip ${coachOpen ? 'is-on' : ''}`}
@@ -489,9 +489,11 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
               <span className="action-hint">
                 选三张同花色的牌 · <b>{DIR_TEXT[v.exchangeDir!]}</b>
               </span>
-              <Button variant="felt" onClick={recommend}>
-                推荐
-              </Button>
+              {canCoach && (
+                <Button variant="felt" onClick={recommend}>
+                  推荐
+                </Button>
+              )}
               <Button
                 variant="felt-primary"
                 disabled={!exchangeReady}
@@ -573,9 +575,11 @@ export default function SichuanBoard({ ctl }: { ctl: Ctl }) {
               {L.discard.length > 0 && (
                 <>
                   {hasQue && <span className="action-hint">先打缺门</span>}
-                  <Button variant="felt" onClick={recommend}>
-                    提示
-                  </Button>
+                  {canCoach && (
+                    <Button variant="felt" onClick={recommend}>
+                      提示
+                    </Button>
+                  )}
                   <Button
                     variant="felt-primary"
                     disabled={!(sel.length === 1 && L.discard.includes(sel[0]))}

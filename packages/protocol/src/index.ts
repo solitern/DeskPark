@@ -33,6 +33,11 @@ export interface RoomSnapshot {
   matchNo: number;
 }
 
+/** 入座的真人数：掉线、托管的也算，观战的不算 */
+export function humanCount(room: Pick<RoomSnapshot, 'seats'>): number {
+  return room.seats.filter((s) => s.kind === 'human').length;
+}
+
 /** 房间聊天消息（服务器分配 id 与时间） */
 export interface ChatMessage {
   id: number;

@@ -1,6 +1,6 @@
 import type { AnyGame, PlayLogLine, TableSeat } from '@park/engine';
 import { Table, getGame } from '@park/engine';
-import { AVATARS } from '@park/protocol';
+import { AVATARS, humanCount } from '@park/protocol';
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { aiEvents, aiSpeech } from './ai/events';
 import { aiReady } from './ai/settings';
@@ -49,6 +49,8 @@ export interface GameController<V = any, A = any> {
   leave(): void;
   /** 出牌记录；玩法没有实现记录时为 null */
   log: PlayLogLine[] | null;
+  /** 能否使用导师与出牌建议：入座的真人超过一个时禁用（观战的不算），保证公平 */
+  coachAllowed: boolean;
 }
 
 /** 为电脑玩家挑选互不重复的形象，名字取自形象 */
@@ -218,6 +220,7 @@ export function useLocalController(
       },
       leave: () => navigate('/'),
       log: def.describe ? table.log.slice() : null,
+      coachAllowed: true,
     };
     // table.version 变化时重新生成快照
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,6 +270,7 @@ export function useOnlineController(): GameController | null {
         navigate('/');
       },
       log: def.describe ? s.log : null,
+      coachAllowed: humanCount(room) <= 1,
     };
   }, [room, def, game, s.clockOffset, s.playerId, s.you, s.log]);
 }

@@ -40,9 +40,9 @@ export default function XiangqiBoard({ ctl }: { ctl: Ctl }) {
   const flip = (myColor === 'b') !== flipped;
   const opp = spectator ? 1 : 1 - me;
   const mineSeat = spectator ? 0 : me;
-  // 导师：只在和电脑下时出现
+  // 导师：只在和电脑下、没有其他真人入座时出现
   const coach = useCoach('xiangqi', v, {
-    eligible: !spectator && !!ctl.players[opp]?.isBot,
+    eligible: ctl.coachAllowed && !spectator && !!ctl.players[opp]?.isBot,
     myTurn,
   });
 
