@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { useBackHandler } from '../lib/back';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'gold' | 'danger' | 'felt' | 'felt-primary';
 
@@ -73,6 +74,7 @@ export function Sheet({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, dismissible, onClose]);
+  useBackHandler(open && dismissible && !!onClose, () => onClose?.());
   if (!open) return null;
   return (
     <div className={`sheet-backdrop tone-${tone}`} onClick={() => dismissible && onClose?.()}>

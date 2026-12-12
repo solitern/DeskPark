@@ -1154,3 +1154,50 @@
     font-size: 11.5px;
   }
 }
+
+/* 横屏手机：面板尽量用满高度，宽一些，头尾收紧 */
+@media (max-height: 500px) and (min-width: 600px) {
+  .sheet-backdrop {
+    padding: calc(8px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom));
+  }
+  .sheet {
+    width: min(600px, 100%);
+    max-height: 100%;
+    border-radius: var(--radius-lg);
+  }
+  .sheet--wide {
+    width: min(720px, 100%);
+  }
+  .sheet__head {
+    padding: 12px 14px 4px 20px;
+  }
+  .sheet__title {
+    font-size: 17px;
+  }
+  .sheet__body {
+    padding: 4px 20px 12px;
+  }
+  .sheet__foot {
+    padding: 8px 20px 10px;
+  }
+  .sheet__foot > .btn {
+    height: 40px;
+    font-size: 15px;
+  }
+  .field {
+    padding: 9px 0;
+  }
+}
+/* 横屏时弹出键盘只剩一条：整个面板一起滚动，保证输入框看得见 */
+@media (max-height: 240px) and (min-width: 600px) {
+  .sheet {
+    overflow-y: auto;
+  }
+  .sheet__body {
+    flex: none;
+    overflow: visible;
+  }
+  .sheet__subtitle {
+    display: none;
+  }
+}

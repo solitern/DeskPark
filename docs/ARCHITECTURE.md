@@ -78,7 +78,7 @@ interface GameDefinition<State, Action, View, Options> {
 ## 前端（apps/web）
 
 - `lib/controller.ts`：`GameController` 抹平单机/联机差异——Board 组件只关心 `view`、`players`、`act()`。
-- `lib/platform.ts`：存储、服务器地址、震动、剪贴板等平台能力，App 移植时替换此文件。
+- `lib/platform.ts`：存储、震动、剪贴板等平台能力；`lib/server.ts`：联机服务器地址；`lib/native.ts`：只在安卓 App 里加载的功能。
 - `lib/store.ts`：基于 `useSyncExternalStore` 的极简持久化状态（设置、资料），无第三方状态库。
 - `games/*`：每个玩法一个 Board，`games/index.ts` 是前端玩法注册表；Board 使用 `React.lazy` 按需加载。
 - 样式：纯 CSS + 设计令牌（`styles/tokens.css`），无运行时 CSS-in-JS。

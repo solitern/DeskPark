@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { isNative } from './platform';
+import { appServer } from './server';
 
 /** 基于 hash 的极简路由，兼容静态托管与 App WebView。 */
 export type Route =
@@ -23,6 +25,10 @@ window.addEventListener('hashchange', () => {
   listeners.forEach((l) => l());
 });
 
+export function currentRoute(): Route {
+  return current;
+}
+
 export function useRoute(): Route {
   return useSyncExternalStore(
     (l) => {
@@ -44,7 +50,9 @@ export function navigate(path: string, replace = false): void {
   }
 }
 
+/** 房间的网页链接；App 里用所连服务器的网址，好友没装 App 也能在浏览器里加入 */
 export function roomLink(code: string): string {
+  if (isNative) return `${appServer()?.web ?? ''}/#/room/${code}`;
   return `${location.origin}${location.pathname}#/room/${code}`;
 }
 
@@ -56,5 +64,7 @@ export function inviteText(opts: {
   open: number;
 }): string {
   const need = opts.open > 0 ? `，还差 ${opts.open} 人` : '';
-  return `${opts.from} 邀请你来闲亭玩「${opts.game}」（房间号 ${opts.code}${need}），点开链接就能加入：\n${roomLink(opts.code)}`;
+  const text = `${opts.from} 邀请你来闲亭玩「${opts.game}」（房间号 ${opts.code}${need}），点开链接就能加入：\n${roomLink(opts.code)}`;
+  const server = isNative ? appServer() : null;
+  return server ? `${text}\n用 App 的话，服务器填 ${server.label}，再输入房间号` : text;
 }

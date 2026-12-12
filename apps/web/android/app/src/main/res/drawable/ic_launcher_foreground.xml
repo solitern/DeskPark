@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 亭子标志，图形与 public/favicon.svg 相同；放在 108dp 画布中央的安全区内 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateX="25.2"
+        android:translateY="26.7">
+        <path
+            android:fillColor="#f4ecdc"
+            android:pathData="M21.6,5a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0z" />
+        <path
+            android:fillColor="#f4ecdc"
+            android:pathData="M3,19c6,-0.5 12,-3.5 16.5,-9.5L24,6.5l4.5,3c4.5,6 10.5,9 16.5,9.5c-5.5,2 -36.5,2 -42,0z" />
+        <path
+            android:fillColor="#f4ecdc"
+            android:pathData="M10.5,21.5h27a1.5,1.5 0,0 1,0 3h-27a1.5,1.5 0,0 1,0 -3z" />
+        <path
+            android:fillColor="#f4ecdc"
+            android:pathData="M12,24.5h3v14h-3z M33,24.5h3v14h-3z M15,32h18v2h-18z" />
+        <path
+            android:fillColor="#f4ecdc"
+            android:pathData="M7.5,38.5h33a1.5,1.5 0,0 1,1.5 1.5v0.5a1.5,1.5 0,0 1,-1.5 1.5h-33a1.5,1.5 0,0 1,-1.5 -1.5v-0.5a1.5,1.5 0,0 1,1.5 -1.5z" />
+    </group>
+</vector>

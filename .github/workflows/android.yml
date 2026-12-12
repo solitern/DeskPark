@@ -1,0 +1,132 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install
+        run: npm ci
+
+      # 仓库变量 APP_SERVER_URL 可选：设置后 App 里会预填这个联机服务器地址
+      - name: Build web and sync
+        run: npm run android:sync -w @park/web
+        env:
+          VITE_SERVER_URL: ${{ vars.APP_SERVER_URL }}
+
+      - name: Build debug APK
+        working-directory: apps/web/android
+        run: ./gradlew --no-daemon assembleDebug
+        env:
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: deskpark-debug-apk
+          path: apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      # 正式签名的安装包：仓库配置了签名密钥时才构建（来自 fork 的 PR 拿不到密钥）
+      - name: Build release APK
+        working-directory: apps/web/android
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo '没有配置签名密钥，跳过'; exit 0; fi
+          printf '%s' "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$ANDROID_KEYSTORE_FILE"
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: deskpark-apk
+          path: apps/web/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+          if-no-files-found: ignore
+
+  smoke:
+    name: Emulator smoke test
+    needs: apk
+    runs-on: ubuntu-latest
+    # 平时四五分钟跑完；卡住时早点结束
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install and build server
+        run: npm ci && npm run build
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: deskpark-debug-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # 装上 App，实际点一遍：单人开局、填服务器、联机建房、返回键
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: node apps/web/scripts/app-smoke.mjs apk/app-debug.apk smoke
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: smoke
+          retention-days: 7

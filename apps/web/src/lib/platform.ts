@@ -1,7 +1,17 @@
 /**
- * 平台适配层：所有与运行环境相关的能力（存储、服务器地址、震动等）集中在这里，
- * 移植到 App（Capacitor / React Native）时只需替换本文件的实现。
+ * 平台适配层：与运行环境相关的能力（存储、震动、剪贴板等）集中在这里。
+ * 安卓 App 用 Capacitor 打包同一份网页；App 专有的功能在 native.ts，服务器地址在 server.ts。
  */
+
+/** 是否运行在 App 里（Capacitor 会在页面脚本之前注入这个全局对象） */
+export const isNative: boolean = !!(
+  globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }
+).Capacitor?.isNativePlatform?.();
+
+/** 调用 App 专有功能；网页版什么都不做，也不会加载相关代码 */
+export function native(run: (m: typeof import('./native')) => void): void {
+  if (isNative) void import('./native').then(run);
+}
 
 export const storage = {
   get<T>(key: string, fallback: T): T {
@@ -27,14 +37,6 @@ export const storage = {
     }
   },
 };
-
-/** 联机服务器 WebSocket 地址：优先使用构建时注入的 VITE_SERVER_URL，否则与页面同源。 */
-export function serverUrl(): string {
-  const fromEnv = import.meta.env.VITE_SERVER_URL as string | undefined;
-  if (fromEnv) return fromEnv;
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${proto}://${location.host}/ws`;
-}
 
 export function vibrate(ms = 12): void {
   try {
