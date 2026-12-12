@@ -92,8 +92,11 @@ export default function ChessBoard({ ctl }: { ctl: Ctl }) {
   const flip = (myColor === 'b') !== flipped;
   const opp = spectator ? 1 : 1 - me;
   const mineSeat = spectator ? 0 : me;
-  // 导师：只在和电脑下时出现
-  const coach = useCoach('chess', v, { eligible: !spectator && !!ctl.players[opp]?.isBot, myTurn });
+  // 导师：只在和电脑下、没有其他真人入座时出现
+  const coach = useCoach('chess', v, {
+    eligible: ctl.coachAllowed && !spectator && !!ctl.players[opp]?.isBot,
+    myTurn,
+  });
 
   const center = (sq: number): [number, number] => {
     const f = sq & 7;
