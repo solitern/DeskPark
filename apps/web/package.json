@@ -18,7 +18,7 @@
     "@capacitor/core": "^8.7.1",
     "@park/engine": "*",
     "@park/protocol": "*",
-    "lucide-react": "^1.66.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
