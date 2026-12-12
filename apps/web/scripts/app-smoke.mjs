@@ -88,6 +88,10 @@ try {
   sh('pm', 'clear', APP);
   // 第一次全屏时系统会弹出提示并吃掉返回键，这里当作已经看过
   sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+  // 手机本身竖着拿、关掉自动旋转，App 仍应是横屏；打开软键盘以便检查输入框
+  sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
+  sh('settings', 'put', 'system', 'user_rotation', '0');
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   sh('logcat', '-c');
   sh('am', 'start', '-n', `${APP}/.MainActivity`);
   const js = await attach();
@@ -117,12 +121,14 @@ try {
   await see(/还没填联机服务器/, 60_000);
   await shot('1-home');
   step('打开 App，识别为安卓版');
+  await until('默认横屏', () => js('innerWidth > innerHeight'));
+  step('手机竖着拿时也是横屏');
 
   // 单人：四川麻将能开局，牌桌全屏，返回键要按两次
   await click('单人', tile('四川麻将'));
   await click('开始游戏');
   await until('手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
-  await shot('2-local-portrait');
+  await shot('2-local');
   step('单人四川麻将开局');
   back();
   await see(/再按一次返回大厅/);
@@ -140,26 +146,33 @@ try {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
       el.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
+  // 横屏时键盘占掉大半屏幕，输入框不能被挡住
+  await js(`document.querySelector('.server-form input').focus()`);
+  await shot('3-keyboard');
+  if (
+    !(await js(`(() => {
+      const r = document.querySelector('.server-form input').getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= visualViewport.height;
+    })()`))
+  )
+    throw new Error('键盘挡住了服务器地址输入框');
   await fill('10.0.2.2:9');
   await click('连接并保存');
   await see(/连不上|连接超时/);
-  await shot('3-server-error');
+  await shot('4-server-error');
   step('服务器地址填错时有提示');
   await fill(SERVER);
   await click('连接并保存');
   await click('创建房间');
   await until('进入房间', async () => /^#\/room\/[0-9A-Z]{4}$/.test(await hash()));
   await see(/等待开局/);
-  await shot('4-room');
+  await shot('5-room');
   step(`连上 ${SERVER} 并创建房间`);
 
   await click('开始对局');
   await until('联机手牌', () => js(`document.querySelectorAll('.sc-handtile').length >= 13`));
-  sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
-  sh('settings', 'put', 'system', 'user_rotation', '1');
-  await until('横屏', () => js('innerWidth > innerHeight'));
-  await shot('5-online-landscape');
-  step('联机开局，横屏正常');
+  await shot('6-online');
+  step('联机开局');
   back();
   await see(/离开对局？/);
   back();
@@ -168,13 +181,30 @@ try {
 
   // 重启后地址还在
   sh('am', 'force-stop', APP);
-  sh('settings', 'put', 'system', 'user_rotation', '0');
   sh('am', 'start', '-n', `${APP}/.MainActivity`);
   const js2 = await attach();
   await until('记住服务器地址', async () =>
     (await js2('document.body.innerText')).includes(`服务器 ${SERVER}`),
   );
   step('重启后仍记得服务器地址');
+
+  // 屏幕方向可以改成跟随手机，再改回来
+  const press = (label) =>
+    until(`按钮「${label}」`, () =>
+      js2(`(() => {
+        const b = [...document.querySelectorAll('button')].find(
+          (x) => x.innerText.trim() === ${JSON.stringify(label)} || x.ariaLabel === ${JSON.stringify(label)});
+        b?.click();
+        return !!b;
+      })()`),
+    );
+  await press('设置');
+  await press('跟随手机');
+  await until('变成竖屏', () => js2('innerWidth < innerHeight'));
+  await press('横屏');
+  await until('变回横屏', () => js2('innerWidth > innerHeight'));
+  await press('关闭');
+  step('屏幕方向可以在设置里切换');
 
   // 大厅按返回：退到后台
   back();

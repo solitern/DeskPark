@@ -3,10 +3,14 @@ import { SystemBars, SystemBarsStyle, registerPlugin } from '@capacitor/core';
 import { handleBack } from './back';
 import { online } from './online';
 import { currentRoute, navigate } from './router';
+import type { Orientation } from './store';
 
 /** 只在 App 里加载（见 platform.ts 的 native()），网页版不会下载这个文件 */
 
-const Backdrop = registerPlugin<{ setColor(o: { color: string }): Promise<void> }>('Backdrop');
+const Screen = registerPlugin<{
+  setColor(o: { color: string }): Promise<void>;
+  setOrientation(o: { orientation: Orientation }): Promise<void>;
+}>('Screen');
 
 let dark = false;
 let immersive = false;
@@ -32,13 +36,18 @@ export async function refreshBars(): Promise<void> {
   const color = getComputedStyle(table ?? document.documentElement)
     .getPropertyValue(table ? '--felt-2' : '--paper')
     .trim();
-  await Backdrop.setColor({ color });
+  await Screen.setColor({ color });
 }
 
 /** 状态栏图标的颜色跟随界面主题（可能和系统主题不同） */
 export function setDark(on: boolean): void {
   dark = on;
   void refreshBars();
+}
+
+/** 默认锁定横屏；选了跟随手机时由系统决定 */
+export function setOrientation(orientation: Orientation): void {
+  void Screen.setOrientation({ orientation });
 }
 
 /** 牌桌上隐藏状态栏和导航栏，多留些地方给牌；从屏幕边缘滑动可以临时叫出来 */

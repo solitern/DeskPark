@@ -13,7 +13,7 @@ import { figureHeight, findCharacter, useCharacters } from '../lib/characters';
 import { isNative } from '../lib/platform';
 import { appServer, serverStore } from '../lib/server';
 import { BOT_PACES, profile, settings } from '../lib/store';
-import type { BotPace, FeltTheme } from '../lib/store';
+import type { BotPace, FeltTheme, Orientation } from '../lib/store';
 import { ServerSheet } from './ServerSheet';
 
 export const FELTS: { value: FeltTheme; label: string; color: string }[] = [
@@ -295,6 +295,18 @@ export function SettingsSheet({
             </Field>
           )}
         </>
+      )}
+      {isNative && (
+        <Field label="屏幕方向">
+          <Segmented<Orientation>
+            value={s.orientation}
+            onChange={(v) => settings.set({ orientation: v })}
+            options={[
+              { value: 'landscape', label: '横屏' },
+              { value: 'auto', label: '跟随手机' },
+            ]}
+          />
+        </Field>
       )}
       <AiSection />
       <Field label="桌布">

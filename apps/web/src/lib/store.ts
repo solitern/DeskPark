@@ -38,6 +38,8 @@ export const BOT_PACES: {
   { value: 'slow', label: '慢', hint: '每步随机等 2–3.5 秒', ms: [2000, 3500] },
   { value: 'slower', label: '很慢', hint: '每步随机等 3–5 秒', ms: [3000, 5000] },
 ];
+/** App 的屏幕方向：默认锁定横屏 */
+export type Orientation = 'landscape' | 'auto';
 export type ColorTheme = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -56,6 +58,8 @@ export interface Settings {
   mjCoachMc: boolean;
   /** 人机局里电脑出牌的速度 */
   botPace: BotPace;
+  /** 只在 App 里有效 */
+  orientation: Orientation;
 }
 
 export const settings = createStore<Settings>('park.settings', {
@@ -69,6 +73,7 @@ export const settings = createStore<Settings>('park.settings', {
   mjCoach: false,
   mjCoachMc: true,
   botPace: 'standard',
+  orientation: 'landscape',
 });
 
 /** 当前设置下电脑每一步的等待范围（毫秒）；标准速度返回 null，交给玩法自己决定 */

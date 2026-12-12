@@ -27,6 +27,7 @@ function useThemeSync() {
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, [s.theme]);
+  useEffect(() => native((m) => m.setOrientation(s.orientation)), [s.orientation]);
   useEffect(() => {
     if (s.fourColor) document.documentElement.setAttribute('data-four-color', '');
     else document.documentElement.removeAttribute('data-four-color');

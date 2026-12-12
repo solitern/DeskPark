@@ -9,7 +9,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        registerPlugin(BackdropPlugin.class);
+        registerPlugin(ScreenPlugin.class);
         super.onCreate(savedInstanceState);
         // 全屏时也画到刘海两侧，否则系统会在那里留一条黑边
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

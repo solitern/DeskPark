@@ -157,114 +157,116 @@ function WaitingRoom() {
         </div>
       </section>
 
-      <section className="room__seats">
-        {room.seats.map((s, i) => {
-          const mine = i === you.seat;
-          return (
-            <div key={i} className={`rseat is-${s.kind} ${mine ? 'is-mine' : ''}`}>
-              {s.kind === 'empty' ? (
-                <>
-                  <span className="rseat__empty">空位</span>
-                  <div className="rseat__ops">
-                    {isHost && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => online.send({ t: 'bot', seat: i, add: true })}
-                      >
-                        <Plus size={14} /> 电脑
-                      </Button>
-                    )}
-                    {!isHost || you.seat === null ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => online.send({ t: 'sit', seat: i })}
-                      >
-                        坐这里
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => online.send({ t: 'sit', seat: i })}
-                      >
-                        换到这
-                      </Button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Avatar name={s.name ?? '?'} avatar={s.avatar} size={40} />
-                  <div className="rseat__who">
-                    <strong>
-                      {s.name}
-                      {mine && <em>你</em>}
-                    </strong>
-                    <span>
-                      {s.kind === 'bot' ? (
-                        <>
-                          <Bot size={12} /> 电脑
-                        </>
-                      ) : s.playerId === room.hostId ? (
-                        <>
-                          <Crown size={12} /> 房主
-                        </>
-                      ) : s.connected === false ? (
-                        '离线'
-                      ) : (
-                        '已就位'
+      <div className="room__main">
+        <section className="room__seats">
+          {room.seats.map((s, i) => {
+            const mine = i === you.seat;
+            return (
+              <div key={i} className={`rseat is-${s.kind} ${mine ? 'is-mine' : ''}`}>
+                {s.kind === 'empty' ? (
+                  <>
+                    <span className="rseat__empty">空位</span>
+                    <div className="rseat__ops">
+                      {isHost && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => online.send({ t: 'bot', seat: i, add: true })}
+                        >
+                          <Plus size={14} /> 电脑
+                        </Button>
                       )}
-                    </span>
-                  </div>
-                  {isHost && !mine && (
-                    <IconButton
-                      label={s.kind === 'bot' ? '移除电脑' : '请出座位'}
-                      onClick={() => online.send({ t: 'bot', seat: i, add: false })}
-                    >
-                      {s.kind === 'bot' ? <X size={16} /> : <UserMinus size={16} />}
-                    </IconButton>
-                  )}
-                </>
-              )}
-              <span className="rseat__no">{i + 1}</span>
-            </div>
-          );
-        })}
-      </section>
+                      {!isHost || you.seat === null ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => online.send({ t: 'sit', seat: i })}
+                        >
+                          坐这里
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => online.send({ t: 'sit', seat: i })}
+                        >
+                          换到这
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Avatar name={s.name ?? '?'} avatar={s.avatar} size={40} />
+                    <div className="rseat__who">
+                      <strong>
+                        {s.name}
+                        {mine && <em>你</em>}
+                      </strong>
+                      <span>
+                        {s.kind === 'bot' ? (
+                          <>
+                            <Bot size={12} /> 电脑
+                          </>
+                        ) : s.playerId === room.hostId ? (
+                          <>
+                            <Crown size={12} /> 房主
+                          </>
+                        ) : s.connected === false ? (
+                          '离线'
+                        ) : (
+                          '已就位'
+                        )}
+                      </span>
+                    </div>
+                    {isHost && !mine && (
+                      <IconButton
+                        label={s.kind === 'bot' ? '移除电脑' : '请出座位'}
+                        onClick={() => online.send({ t: 'bot', seat: i, add: false })}
+                      >
+                        {s.kind === 'bot' ? <X size={16} /> : <UserMinus size={16} />}
+                      </IconButton>
+                    )}
+                  </>
+                )}
+                <span className="rseat__no">{i + 1}</span>
+              </div>
+            );
+          })}
+        </section>
 
-      <section className="room__chat">
-        <h3>
-          房间聊天<small>{net.chat.filter((m) => m.kind === 'user').length} 条消息</small>
-        </h3>
-        <div className="room__chatbox">
-          <ChatPanel
-            messages={net.chat}
-            myId={net.playerId}
-            onSend={(text) => online.send({ t: 'chat', text })}
-            placeholder="和房间里的人打个招呼…"
+        <section className="room__chat">
+          <h3>
+            房间聊天<small>{net.chat.filter((m) => m.kind === 'user').length} 条消息</small>
+          </h3>
+          <div className="room__chatbox">
+            <ChatPanel
+              messages={net.chat}
+              myId={net.playerId}
+              onSend={(text) => online.send({ t: 'chat', text })}
+              placeholder="和房间里的人打个招呼…"
+            />
+          </div>
+        </section>
+
+        <section className="room__options">
+          <h3>
+            对局设置<small>{isHost ? '房主可修改' : '仅房主可修改'}</small>
+          </h3>
+          <PlayerCountField
+            def={def}
+            value={room.seats.length}
+            disabled={!isHost}
+            onChange={(n) => online.send({ t: 'configure', seats: n })}
           />
-        </div>
-      </section>
-
-      <section className="room__options">
-        <h3>
-          对局设置<small>{isHost ? '房主可修改' : '仅房主可修改'}</small>
-        </h3>
-        <PlayerCountField
-          def={def}
-          value={room.seats.length}
-          disabled={!isHost}
-          onChange={(n) => online.send({ t: 'configure', seats: n })}
-        />
-        <OptionsForm
-          def={def}
-          options={room.options}
-          disabled={!isHost}
-          onChange={(o) => online.send({ t: 'configure', options: o })}
-        />
-      </section>
+          <OptionsForm
+            def={def}
+            options={room.options}
+            disabled={!isHost}
+            onChange={(o) => online.send({ t: 'configure', options: o })}
+          />
+        </section>
+      </div>
 
       <footer className="room__foot">
         {isHost ? (

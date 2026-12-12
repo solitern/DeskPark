@@ -209,7 +209,7 @@ export function Home() {
         {isNative && (
           <button type="button" className="server-chip" onClick={() => setAskServer({})}>
             <Server size={14} />
-            {server ? `服务器 ${server.label}` : '还没填联机服务器，点这里填写'}
+            <span>{server ? `服务器 ${server.label}` : '还没填联机服务器，点这里填写'}</span>
           </button>
         )}
       </section>
