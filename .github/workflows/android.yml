@@ -91,6 +91,8 @@ jobs:
     name: Emulator smoke test
     needs: apk
     runs-on: ubuntu-latest
+    # 平时四五分钟跑完；卡住时早点结束
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 

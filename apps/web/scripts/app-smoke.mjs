@@ -15,7 +15,7 @@ const SERVER = process.env.SMOKE_SERVER ?? '10.0.2.2:8787';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 mkdirSync(shots, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 << 20 });
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 << 20, timeout: 180_000 });
 const sh = (...args) =>
   adb('shell', ...args)
     .toString()
@@ -36,37 +36,83 @@ async function until(what, fn, ms = 30_000) {
   }
 }
 
-/** 连上 App 里的 WebView，返回执行脚本的函数 */
-async function attach() {
-  const pid = await until('App 进程', () => sh('pidof', APP));
-  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+/** 给一个可能永远不返回的操作加上时限 */
+const within = (ms, what, promise) => {
+  let timer;
+  const limit = new Promise((_, rej) => {
+    timer = setTimeout(() => rej(new Error(`${what}超时`)), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+};
+
+/** 连到 App 里 WebView 的调试接口 */
+async function connect() {
   const page = await until('WebView 页面', async () => {
-    const list = await (await fetch('http://127.0.0.1:9333/json')).json();
+    // App 刚重启时可能还查到旧进程，所以每次都重新查
+    const pid = sh('pidof', APP);
+    adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+    const res = await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) });
+    const list = await res.json();
     return list.find((p) => p.type === 'page' && p.url.startsWith('http://localhost'));
   });
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((res, rej) => {
-    ws.onopen = res;
-    ws.onerror = () => rej(new Error('调试接口连接失败'));
-  });
-  let id = 0;
   const waiting = new Map();
+  const conn = { ws, waiting, id: 0 };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    waiting.get(m.id)?.(m);
+    waiting.get(m.id)?.res(m);
     waiting.delete(m.id);
   };
+  try {
+    await within(
+      10_000,
+      '连接调试接口',
+      new Promise((res, rej) => {
+        ws.onopen = res;
+        ws.onerror = ws.onclose = () => rej(new Error('调试接口连接失败'));
+      }),
+    );
+  } catch (e) {
+    ws.close();
+    throw e;
+  }
+  ws.onclose = () => {
+    for (const w of waiting.values()) w.rej(new Error('调试接口断开'));
+    waiting.clear();
+  };
+  return conn;
+}
+
+/** 返回在 App 页面里执行脚本的函数；连接断开或没有回应时报错，下次调用会重新连接 */
+function attach() {
+  let conn = null;
   return async (expression) => {
-    const m = await new Promise((res) => {
-      waiting.set(++id, res);
-      ws.send(
-        JSON.stringify({
-          id,
-          method: 'Runtime.evaluate',
-          params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+    conn ??= await connect();
+    const { ws, waiting } = conn;
+    let m;
+    try {
+      if (ws.readyState !== WebSocket.OPEN) throw new Error('调试接口断开');
+      m = await within(
+        30_000,
+        '执行脚本',
+        new Promise((res, rej) => {
+          const id = ++conn.id;
+          waiting.set(id, { res, rej });
+          ws.send(
+            JSON.stringify({
+              id,
+              method: 'Runtime.evaluate',
+              params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+            }),
+          );
         }),
       );
-    });
+    } catch (e) {
+      conn = null;
+      ws.close();
+      throw e;
+    }
+    if (m.error) throw new Error(m.error.message);
     if (m.result?.exceptionDetails)
       throw new Error(m.result.exceptionDetails.exception?.description ?? '脚本出错');
     return m.result?.result?.value;
@@ -94,7 +140,7 @@ try {
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   sh('logcat', '-c');
   sh('am', 'start', '-n', `${APP}/.MainActivity`);
-  const js = await attach();
+  const js = attach();
   const text = () => js('document.body.innerText');
   const click = (label, scope = 'document') =>
     until(`按钮「${label}」`, () =>
@@ -187,7 +233,7 @@ try {
   // 重启后地址还在
   sh('am', 'force-stop', APP);
   sh('am', 'start', '-n', `${APP}/.MainActivity`);
-  const js2 = await attach();
+  const js2 = attach();
   await until('记住服务器地址', async () =>
     (await js2('document.body.innerText')).includes(`服务器 ${SERVER}`),
   );
