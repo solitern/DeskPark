@@ -134,6 +134,8 @@ try {
   sh('pm', 'clear', APP);
   // 第一次全屏时系统会弹出提示并吃掉返回键，这里当作已经看过
   sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+  // 模拟器慢，桌面等系统程序可能弹出「没有响应」，同样会吃掉返回键；关掉后没响应的程序直接被结束
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
   // 手机本身竖着拿、关掉自动旋转，进牌桌时仍应转成横屏；打开软键盘以便检查输入框
   sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
   sh('settings', 'put', 'system', 'user_rotation', '0');

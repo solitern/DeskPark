@@ -116,10 +116,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       # 装上 App，实际点一遍：单人开局、填服务器、联机建房、返回键
+      # 用不带 Google 服务的镜像：google_apis 镜像开机后 Google Play 服务会更新并重启自己，
+      # 系统 WebView 正连着它的字体服务时，App 会被系统一起结束，测试随机失败
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
           script: node apps/web/scripts/app-smoke.mjs apk/app-debug.apk smoke
